@@ -183,10 +183,13 @@ async function proxy(req: Request, res: Response) {
     return;
   }
   const data = (await upstream.json()) as Record<string, unknown>;
+  const secure = process.env.COOKIE_SECURE === "true";
   const opts = {
     httpOnly: true,
-    sameSite: "lax" as const,
-    secure: process.env.COOKIE_SECURE === "true",
+    // Cross-origin frontends (e.g. Vercel) need SameSite=None to receive the
+    // cookie on fetch requests; same-origin/local dev keeps Lax over HTTP.
+    sameSite: secure ? ("none" as const) : ("lax" as const),
+    secure,
     path: "/api",
   };
   if (upstream.ok && pathname === "/auth/login") {
