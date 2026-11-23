@@ -16,7 +16,7 @@ export class User {
   @Column({ type: "varchar", length: 48, default: "client" })
   role!: string;
 
-  @Column({ type: "simple-json", default: () => "'[]'" })
+  @Column({ type: "simple-json" })
   extras!: Permission[];
 
   @Column({ type: "boolean", default: true })

@@ -12,7 +12,7 @@ export class RoleDefinition {
   @Column({ type: "varchar", length: 80 })
   label!: string;
 
-  @Column({ type: "simple-json", default: () => "'[]'" })
+  @Column({ type: "simple-json" })
   permissions!: Permission[];
 
   @Column({ name: "system_role", type: "boolean", default: false })
