@@ -1,4 +1,5 @@
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn } from "typeorm";
+import { CREATED_AT_COLUMN } from "./timestamp-columns";
 
 @Entity("damage_reports")
 export class DamageReport {
@@ -29,7 +30,7 @@ export class DamageReport {
   @Column({ name: "created_by", type: "int", unsigned: true })
   createdBy!: number;
 
-  @CreateDateColumn({ name: "created_at", type: "datetime", precision: 3, default: () => "CURRENT_TIMESTAMP(3)" })
+  @CreateDateColumn(CREATED_AT_COLUMN)
   createdAt!: Date;
 
   @Column({ name: "resolved_at", type: "datetime", precision: 3, nullable: true })

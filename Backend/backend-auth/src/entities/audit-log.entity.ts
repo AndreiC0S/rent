@@ -1,4 +1,5 @@
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn } from "typeorm";
+import { CREATED_AT_COLUMN } from "./timestamp-columns";
 
 @Entity("audit_log")
 export class AuditLog {
@@ -23,6 +24,6 @@ export class AuditLog {
   @Column({ type: "json", nullable: true })
   details!: Record<string, unknown> | null;
 
-  @CreateDateColumn({ name: "created_at", type: "datetime", precision: 3, default: () => "CURRENT_TIMESTAMP(3)" })
+  @CreateDateColumn(CREATED_AT_COLUMN)
   createdAt!: Date;
 }

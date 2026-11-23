@@ -7,6 +7,7 @@ import {
   UpdateDateColumn,
 } from "typeorm";
 import { DocumentTemplateVersion } from "./document-template-version.entity";
+import { CREATED_AT_COLUMN, UPDATED_AT_COLUMN } from "./timestamp-columns";
 
 @Entity("document_templates")
 export class DocumentTemplate {
@@ -27,10 +28,10 @@ export class DocumentTemplate {
   @Column({ name: "created_by", type: "int", unsigned: true })
   createdBy!: number;
 
-  @CreateDateColumn({ name: "created_at", type: "datetime", precision: 3, default: () => "CURRENT_TIMESTAMP(3)" })
+  @CreateDateColumn(CREATED_AT_COLUMN)
   createdAt!: Date;
 
-  @UpdateDateColumn({ name: "updated_at", type: "datetime", precision: 3, default: () => "CURRENT_TIMESTAMP(3)" })
+  @UpdateDateColumn(UPDATED_AT_COLUMN)
   updatedAt!: Date;
 
   @OneToMany(() => DocumentTemplateVersion, (version) => version.template)

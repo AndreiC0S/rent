@@ -1,4 +1,5 @@
 import { Column, Entity, PrimaryColumn, UpdateDateColumn } from "typeorm";
+import { UPDATED_AT_COLUMN } from "./timestamp-columns";
 
 @Entity("company_settings")
 export class CompanySettings {
@@ -23,6 +24,6 @@ export class CompanySettings {
   @Column({ name: "updated_by", type: "int", unsigned: true, nullable: true })
   updatedBy!: number | null;
 
-  @UpdateDateColumn({ name: "updated_at", type: "datetime", precision: 3, default: () => "CURRENT_TIMESTAMP(3)" })
+  @UpdateDateColumn(UPDATED_AT_COLUMN)
   updatedAt!: Date;
 }
