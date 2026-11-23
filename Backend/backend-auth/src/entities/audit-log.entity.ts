@@ -23,6 +23,6 @@ export class AuditLog {
   @Column({ type: "json", nullable: true })
   details!: Record<string, unknown> | null;
 
-  @CreateDateColumn({ name: "created_at", type: "datetime", precision: 3 })
+  @CreateDateColumn({ name: "created_at", type: "datetime", precision: 3, default: () => "CURRENT_TIMESTAMP(3)" })
   createdAt!: Date;
 }

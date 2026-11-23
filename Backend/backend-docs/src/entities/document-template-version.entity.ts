@@ -46,7 +46,7 @@ export class DocumentTemplateVersion {
   @Column({ name: "created_by", type: "int", unsigned: true })
   createdBy!: number;
 
-  @CreateDateColumn({ name: "created_at", type: "datetime", precision: 3 })
+  @CreateDateColumn({ name: "created_at", type: "datetime", precision: 3, default: () => "CURRENT_TIMESTAMP(3)" })
   createdAt!: Date;
 
   @ManyToOne(() => DocumentTemplate, (template) => template.versions, {

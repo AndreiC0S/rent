@@ -23,6 +23,6 @@ export class CompanySettings {
   @Column({ name: "updated_by", type: "int", unsigned: true, nullable: true })
   updatedBy!: number | null;
 
-  @UpdateDateColumn({ name: "updated_at", type: "datetime", precision: 3 })
+  @UpdateDateColumn({ name: "updated_at", type: "datetime", precision: 3, default: () => "CURRENT_TIMESTAMP(3)" })
   updatedAt!: Date;
 }

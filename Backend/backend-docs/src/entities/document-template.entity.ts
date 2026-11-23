@@ -27,10 +27,10 @@ export class DocumentTemplate {
   @Column({ name: "created_by", type: "int", unsigned: true })
   createdBy!: number;
 
-  @CreateDateColumn({ name: "created_at", type: "datetime", precision: 3 })
+  @CreateDateColumn({ name: "created_at", type: "datetime", precision: 3, default: () => "CURRENT_TIMESTAMP(3)" })
   createdAt!: Date;
 
-  @UpdateDateColumn({ name: "updated_at", type: "datetime", precision: 3 })
+  @UpdateDateColumn({ name: "updated_at", type: "datetime", precision: 3, default: () => "CURRENT_TIMESTAMP(3)" })
   updatedAt!: Date;
 
   @OneToMany(() => DocumentTemplateVersion, (version) => version.template)
