@@ -371,9 +371,9 @@ export function Accounts({
               {role.permissions.length === 1 ? "permisiune" : "permisiuni"}
             </span>
             <div className="user-actions">
-              {role.systemRole || !canManageRoles ? (
+              {!canManageRoles || role.editable === false ? (
                 <small>
-                  {role.systemRole ? "Rol de sistem" : "Doar vizualizare"}
+                  {role.editable === false ? "Toate permisiunile" : "Doar vizualizare"}
                 </small>
               ) : (
                 <button
@@ -432,6 +432,12 @@ export function Accounts({
                   />
                 </label>
               </div>
+              {roleEditor !== "new" && roleEditor.systemRole && (
+                <p className="muted-note role-system-note">
+                  Rol de sistem: codul <code>{roleEditor.code}</code> rămâne neschimbat.
+                  Modificările se aplică imediat tuturor utilizatorilor cu acest rol.
+                </p>
+              )}
               <PermissionPicker
                 selected={rolePermissionsSelected}
                 onChange={setRolePermissionsSelected}

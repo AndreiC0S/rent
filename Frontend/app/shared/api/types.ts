@@ -14,7 +14,18 @@ export type Car = {
   rate: number;
   state: string;
   docs: Record<string, string | null>;
+  images: string[];
   details?: Record<string, string | number | null> | null;
+  docsExpiringWarning?: string[];
+};
+export type VehicleBlock = {
+  id: number;
+  vehicleId: number;
+  from: string;
+  to: string;
+  reason: string | null;
+  createdBy: number;
+  createdAt: string;
 };
 export type ClientKind = "individual" | "company";
 export type Client = {
@@ -30,6 +41,14 @@ export type AccessRole = {
   label: string;
   permissions: string[];
   systemRole: boolean;
+  /** Administrator nu e editabil: include mereu toate permisiunile. */
+  editable?: boolean;
+};
+export type DamagePoint = {
+  x: number;
+  y: number;
+  code: string;
+  note?: string;
 };
 export type Page<T> = {
   items: T[];
@@ -56,7 +75,15 @@ export type Booking = {
   pickupKm?: number | null;
   pickupFuel?: number | null;
   pickupNotes?: string | null;
+  pickupLocation?: string | null;
   pickupAt?: string | null;
+  returnKm?: number | null;
+  returnFuel?: number | null;
+  returnNotes?: string | null;
+  returnLocation?: string | null;
+  returnAt?: string | null;
+  pickupDamagePoints?: DamagePoint[];
+  returnDamagePoints?: DamagePoint[];
   status: string;
   amount: number;
 };

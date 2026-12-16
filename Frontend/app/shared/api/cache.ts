@@ -53,10 +53,10 @@ export function invalidateAfterMutation(path: string) {
   else if (
     path.startsWith("/auth/logout") ||
     path.startsWith("/auth/login") ||
-    path.startsWith("/auth/register") ||
-    path.startsWith("/auth/password")
+    path.startsWith("/auth/register")
   )
     clearApiCache();
   else if (path.startsWith("/auth/")) invalidateApiCache("/auth/");
+  else if (path.startsWith("/users/")) invalidateApiCache("/users/");
   else clearApiCache();
 }

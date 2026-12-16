@@ -7,6 +7,7 @@ export type Tab =
   | "Documente"
   | "Template-uri"
   | "Conturi"
+  | "Cereri parolă"
   | "Companie"
   | "Profil";
 
@@ -19,12 +20,14 @@ export const tabSlugs: Record<Tab, string> = {
   "Template-uri": "templateuri",
   Clienți: "clienti",
   Conturi: "utilizatori",
+  "Cereri parolă": "cereri-parola",
   Companie: "firma",
-  Profil: "setari",
+  Profil: "cont",
 };
 
 export function tabFromSlug(slug: string | null | undefined, view?: string | null): Tab | null {
   if (!slug) return null;
+  if (slug === "setari") return "Profil";
   if (slug === "documente") return view === "contracte" ? "Documente" : "Template-uri";
   const match = (Object.entries(tabSlugs) as [Tab, string][]).find(
     ([, value]) => value === slug,
@@ -55,8 +58,9 @@ export const tabLabels: Record<Tab, string> = {
   "Template-uri": "Template-uri",
   Clienți: "Clienți",
   Conturi: "Utilizatori",
+  "Cereri parolă": "Cereri parolă",
   Companie: "Date firmă",
-  Profil: "Setări",
+  Profil: "Contul meu",
 };
 
 export const pageTitles: Record<Tab, { title: string; subtitle: string }> = {
@@ -70,7 +74,7 @@ export const pageTitles: Record<Tab, { title: string; subtitle: string }> = {
   },
   Flotă: {
     title: "Flotă auto",
-    subtitle: "Vehicule și termene de expirare.",
+    subtitle: "Administrare vehicule, documente și disponibilitate.",
   },
   Întreținere: {
     title: "Întreținere și daune",
@@ -92,12 +96,16 @@ export const pageTitles: Record<Tab, { title: string; subtitle: string }> = {
     title: "Utilizatori și roluri",
     subtitle: "Acces, roluri personalizate și conturi pentru echipa ta.",
   },
+  "Cereri parolă": {
+    title: "Cereri de schimbare parolă",
+    subtitle: "Aprobă sau respinge cererile utilizatorilor de a-și schimba parola.",
+  },
   Companie: {
     title: "Date firmă",
     subtitle: "CUI, adresă și reprezentantul legal folosite în contracte.",
   },
   Profil: {
-    title: "Setări",
-    subtitle: "Datele contului și securitate.",
+    title: "Contul meu",
+    subtitle: "Datele contului, parola și sesiunile active.",
   },
 };

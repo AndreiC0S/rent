@@ -13,6 +13,7 @@ const clients = "http://127.0.0.1:" + (process.env.CLIENT_PORT || 4313);
 const docs = "http://127.0.0.1:" + (process.env.DOCS_PORT || 4314);
 const company = "http://127.0.0.1:" + (process.env.COMPANY_PORT || 4315);
 const maintenance = "http://127.0.0.1:" + (process.env.MAINTENANCE_PORT || 4316);
+const users = "http://127.0.0.1:" + (process.env.USERS_PORT || 4317);
 @Module({ controllers: [Health] })
 class GatewayModule {}
 
@@ -29,8 +30,13 @@ const isDocsRoute = (pathname: string) =>
   pathname === "/docs/templates" ||
   pathname === "/docs/contracts" ||
   pathname === "/docs/templates/variables" ||
-  pathname === "/docs/contracts/preview";
+  pathname === "/docs/contracts/preview" ||
+  pathname === "/docs/vehicle-images" ||
+  /^\/docs\/vehicle-images\/[a-f0-9]{32}\.(?:jpg|png|webp)$/.test(pathname);
 const isCompanyRoute = (pathname: string) => pathname === "/company";
+/** backend-users: /users/accounts, /users/accounts/:id, /users/accounts/:id/reset-link, /users/roles/:id etc. */
+const isUsersRoute = (pathname: string) =>
+  /^\/users\/[a-z-]+(?:\/\d+(?:\/reset-link)?)?$/.test(pathname);
 const isMaintenanceRoute = (pathname: string) =>
   /^\/maintenance\/(?:records|damage|open)(?:\/\d+)?$/.test(pathname);
 
@@ -133,8 +139,10 @@ async function proxy(req: Request, res: Response) {
   const clientRoute = isClientRoute(pathname);
   const companyRoute = isCompanyRoute(pathname);
   const maintenanceRoute = isMaintenanceRoute(pathname);
+  const usersRoute = isUsersRoute(pathname);
   if (
     !clientRoute &&
+    !usersRoute &&
     !companyRoute &&
     !maintenanceRoute &&
     !isJsonRentOrAuth(pathname) &&
@@ -157,13 +165,17 @@ async function proxy(req: Request, res: Response) {
     "content-type": "application/json",
     ...auth.headers!,
   };
+  if (pathname === "/auth/login")
+    headers["x-client-agent"] = String(req.headers["user-agent"] || "").slice(0, 255);
   const target = clientRoute
     ? clients + req.url.replace(/^\/rent\/clients/, "/client/clients")
     : companyRoute
       ? company + req.url
       : maintenanceRoute
         ? maintenance + req.url
-        : (pathname.startsWith("/auth/") ? identity : rent) + req.url;
+        : usersRoute
+          ? users + req.url
+          : (pathname.startsWith("/auth/") ? identity : rent) + req.url;
   const upstream = await fetch(target, {
     headers,
     method: req.method,
@@ -196,7 +208,11 @@ async function proxy(req: Request, res: Response) {
     res.cookie("rent_session", data.token, { ...opts, maxAge: 86400000 });
     delete data.token;
   }
-  if (upstream.ok && ["/auth/logout", "/auth/password"].includes(pathname))
+  const passwordSet =
+    req.method === "PATCH" &&
+    /^\/users\/my-password-requests\/\d+$/.test(pathname) &&
+    (req.body as { action?: unknown } | undefined)?.action === "complete";
+  if (upstream.ok && (pathname === "/auth/logout" || passwordSet))
     res.clearCookie("rent_session", opts);
   res.status(upstream.status).json(data);
 }
@@ -235,6 +251,12 @@ async function main() {
     );
   });
   expressApp.use("/api/docs/contracts", (req: Request, res: Response) => {
+    res.set("Cache-Control", "no-store");
+    streamProxy(req, res).catch(() =>
+      res.status(503).json({ message: "Serviciu indisponibil." }),
+    );
+  });
+  expressApp.use("/api/docs/vehicle-images", (req: Request, res: Response) => {
     res.set("Cache-Control", "no-store");
     streamProxy(req, res).catch(() =>
       res.status(503).json({ message: "Serviciu indisponibil." }),

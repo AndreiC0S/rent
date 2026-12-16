@@ -3,12 +3,9 @@ import { Module, ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import type { NextFunction, Request, Response } from "express";
-import { Identity } from "./controller";
-import { AuditLog } from "./entities/audit-log.entity";
+import { Identity, Internal } from "./controller";
 import { PasswordResetToken } from "./entities/password-reset-token.entity";
-import { RoleDefinition } from "./entities/role-definition.entity";
 import { Session } from "./entities/session.entity";
-import { User } from "./entities/user.entity";
 import { IdentityService } from "./identity.service";
 import { Health, internalKey } from "./server";
 
@@ -16,6 +13,10 @@ try {
   process.loadEnvFile(".env");
 } catch {}
 
+/**
+ * Autentificare: login, sesiuni, `/auth/me`, resetare parolă prin link.
+ * Tabele proprii: sessions, password_reset_tokens. Utilizatorii și rolurile sunt în backend-users.
+ */
 @Module({
   imports: [
     TypeOrmModule.forRoot({
@@ -29,19 +30,13 @@ try {
         process.env.DB_SSL === "true"
           ? { rejectUnauthorized: true }
           : undefined,
-      entities: [RoleDefinition, User, Session, AuditLog, PasswordResetToken],
+      entities: [Session, PasswordResetToken],
       synchronize: true,
       charset: "utf8mb4",
     }),
-    TypeOrmModule.forFeature([
-      RoleDefinition,
-      User,
-      Session,
-      AuditLog,
-      PasswordResetToken,
-    ]),
+    TypeOrmModule.forFeature([Session, PasswordResetToken]),
   ],
-  controllers: [Health, Identity],
+  controllers: [Health, Identity, Internal],
   providers: [IdentityService],
 })
 class IdentityModule {}

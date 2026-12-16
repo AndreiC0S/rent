@@ -7,8 +7,8 @@ import {
 import { HandoverDetailsDto } from "./handover-details.dto";
 
 export class ChangeBookingStatusDto {
-  @IsIn(["cancelled", "active", "returned"])
-  status!: "cancelled" | "active" | "returned";
+  @IsIn(["cancelled", "active", "returned", "no_show", "completed"])
+  status!: "cancelled" | "active" | "returned" | "no_show" | "completed";
 
   @IsOptional()
   @ValidateNested()

@@ -5,16 +5,13 @@ import {
   nextDay,
   money,
   statuses,
-  localDateTime,
   type Actor,
   type Booking,
   type Car,
   type Client,
   type Page,
 } from "@/shared/api";
-import { form } from "@/shared/lib/form";
 import { err } from "@/shared/lib/errors";
-import { AuditLogPanel } from "@/shared/ui/AuditLogPanel";
 import { SearchSelect } from "@/shared/ui/SearchSelect";
 import { VehicleFiltersPanel } from "@/features/fleet/components/VehicleFilters";
 import { emptyVehicleFilters, type VehicleFilterState } from "@/features/fleet/types";
@@ -28,12 +25,14 @@ import {
 } from "@/features/bookings/types";
 import { saveClient, companyLookup } from "@/features/clients/api";
 import { BookingOrigin } from "@/features/dashboard/components/BookingOrigin";
+import { BookingContractDetail } from "./BookingContractDetail";
 
 type Props = {
   /** When false the panel renders nothing but keeps its state and data loading alive. */
   active: boolean;
   can: (permission: string) => boolean;
   bookings: Booking[];
+  cars: Car[];
   users: Actor[];
   clientResult: Page<Client>;
   clientQuery: string;
@@ -50,12 +49,14 @@ type Props = {
   setClientTotal: Dispatch<SetStateAction<number>>;
   setClientQuery: (query: string) => void;
   setClientPage: (page: number) => void;
+  presetVehicleId: number | null;
 };
 
 export function BookingsPanel({
   active,
   can,
   bookings,
+  cars,
   users,
   clientResult,
   clientQuery,
@@ -68,6 +69,7 @@ export function BookingsPanel({
   setClientTotal,
   setClientQuery,
   setClientPage,
+  presetVehicleId,
 }: Props) {
   const [clientChoice, setClientChoice] = useState(""),
     [clientModal, setClientModal] = useState(false),
@@ -81,14 +83,8 @@ export function BookingsPanel({
     [bookingFrom, setBookingFrom] = useState(""),
     [bookingTo, setBookingTo] = useState(""),
     [newBookingOpen, setNewBookingOpen] = useState(false),
-    [pickupModal, setPickupModal] = useState<Booking | null>(null),
-    [returnModal, setReturnModal] = useState<Booking | null>(null),
-    [pickupKm, setPickupKm] = useState(""),
-    [pickupFuel, setPickupFuel] = useState("100"),
-    [pickupNotes, setPickupNotes] = useState(""),
-    [returnKm, setReturnKm] = useState(""),
-    [returnFuel, setReturnFuel] = useState("100"),
-    [returnNotes, setReturnNotes] = useState(""),
+    [page, setPage] = useState<"list" | "detail">("list"),
+    [selectedBookingId, setSelectedBookingId] = useState<number | null>(null),
     [availableResult, setAvailableResult] = useState<Page<Car>>({ items: [], total: 0, page: 1, pageSize: 10, pages: 1 }),
     [vehicleQuery, setVehicleQuery] = useState(""),
     [vehiclePage, setVehiclePage] = useState(1),
@@ -120,6 +116,17 @@ export function BookingsPanel({
       live = false;
     };
   }, [from, to, range, vehicleQuery, vehiclePage, availabilityFilters]);
+  // Runs after the effect above (which resets `chosen` to 0 on its own triggers), so a
+  // preselected vehicle from the Fleet page always wins over that reset.
+  useEffect(() => {
+    if (presetVehicleId == null) return;
+    setNewBookingOpen(true);
+    choose(presetVehicleId);
+  }, [presetVehicleId]);
+  function openDetail(b: Booking) {
+    setSelectedBookingId(b.id);
+    setPage("detail");
+  }
   async function addReservationClient(){
     if(clientSaving)return;
     setClientSaving(true);
@@ -182,7 +189,7 @@ export function BookingsPanel({
   };
   const confirmedBookings=bookings.filter(b=>b.status==="confirmed").sort((a,b)=>`${a.start}${a.pickupTime||""}`.localeCompare(`${b.start}${b.pickupTime||""}`));
   const activeBookings=bookings.filter(b=>b.status==="active").sort((a,b)=>a.finish.localeCompare(b.finish));
-  const finalizedBookings=bookings.filter(b=>b.status==="returned"||b.status==="cancelled");
+  const finalizedBookings=bookings.filter(b=>b.status==="returned"||b.status==="cancelled"||b.status==="completed"||b.status==="no_show");
   const visibleConfirmed=confirmedBookings.filter(matchesFilters);
   const visibleActive=activeBookings.filter(matchesFilters);
   const visibleFinalized=finalizedBookings.filter(matchesFilters);
@@ -202,13 +209,10 @@ export function BookingsPanel({
             <button disabled={busy} className="secondary" onClick={()=>run(()=>updateBooking(b.id,{status:"cancelled"}),"Rezervarea a fost anulată.")}>Anulează</button>
           )}
           {b.status==="confirmed" && can("bookings.manage") && (
-            <button disabled={b.start>day()||day()>=b.finish} onClick={()=>{setPickupModal(b);setPickupKm("");setPickupFuel("100");setPickupNotes("")}}>{b.start>day()?"Predare programată":"Predă acum"}</button>
+            <button disabled={busy} className="secondary" onClick={()=>run(()=>updateBooking(b.id,{status:"no_show"}),"Clientul a fost marcat ca absent.")}>Client absent</button>
           )}
-          {b.status==="active" && can("bookings.manage") && (
-            <button onClick={()=>{setReturnModal(b);setReturnKm(b.pickupKm?String(b.pickupKm):"");setReturnFuel(b.pickupFuel!=null?String(b.pickupFuel):"100");setReturnNotes("")}}>Returnează</button>
-          )}
+          <button className="secondary" onClick={()=>openDetail(b)}>Deschide contractul</button>
         </div>
-        <AuditLogPanel compact entityType="booking" entityId={b.id} title="Istoric" />
       </div>
     </article>
   );
@@ -220,6 +224,20 @@ export function BookingsPanel({
     </div>
   );
   if (!active) return null;
+  const selectedBooking = bookings.find((b) => b.id === selectedBookingId);
+  if (page === "detail" && selectedBooking) {
+    return (
+      <BookingContractDetail
+        booking={selectedBooking}
+        cars={cars}
+        users={users}
+        can={can}
+        busy={busy}
+        run={run}
+        onBack={() => setPage("list")}
+      />
+    );
+  }
   return (
             <>
               <nav className="booking-tabs" aria-label="Operațiuni rezervări">
@@ -284,7 +302,7 @@ export function BookingsPanel({
                         <div className="grid">
                           <SearchSelect label={`Mașini disponibile (${availableResult.total})`} placeholder="Selectează mașina"
                             searchPlaceholder="Marcă, model sau număr" value={chosen?String(chosen):""} query={vehicleQuery}
-                            options={avail.map(c=>({value:String(c.id),label:`${c.make} ${c.model} · ${c.plate} · ${money(c.rate)}/zi`}))}
+                            options={avail.map(c=>({value:String(c.id),label:`${c.make} ${c.model} · ${c.plate} · ${money(c.rate)}/zi${c.state==="inspection"?" · ⚠ Necesită verificare":""}${c.docsExpiringWarning?.length?` · ⚠ ${c.docsExpiringWarning.map(k=>k.toUpperCase()).join(", ")} expiră în perioadă`:""}`}))}
                             total={availableResult.total} page={availableResult.page} pages={availableResult.pages}
                             onChange={value=>choose(Number(value))} onQuery={value=>{setVehicleQuery(value);setVehiclePage(1)}} onPage={setVehiclePage}/>
                           {can("clients.view") && (
@@ -356,7 +374,7 @@ export function BookingsPanel({
               <section className="panel">
                 <div className="panel-title"><div>
                   <h2>{can("bookings.manage") ? "Rezervări confirmate" : "Rezervările mele"}</h2>
-                  <p>Confirmate, dar neîncepute încă. Predarea se face din acest tab, când a sosit data.</p>
+                  <p>Confirmate, dar neîncepute încă. Deschide contractul pentru a face predarea, când a sosit data.</p>
                 </div></div>
                 {bookingFiltersUi}
                 {visibleConfirmed.length ? visibleConfirmed.map(renderBooking) : (
@@ -367,7 +385,7 @@ export function BookingsPanel({
               {bookingView==="active"&&<section className="panel">
                 <div className="panel-title"><div>
                   <h2>Contracte active</h2>
-                  <p>Vehicule aflate în prezent la clienți. Returnarea se face din acest tab.</p>
+                  <p>Vehicule aflate în prezent la clienți. Deschide contractul pentru a face returnarea.</p>
                 </div></div>
                 {bookingFiltersUi}
                 {visibleActive.length ? visibleActive.map(renderBooking) : (
@@ -384,28 +402,6 @@ export function BookingsPanel({
                   <p>Nu există rezervări finalizate pentru filtrele selectate.</p>
                 )}
               </section>}
-              {pickupModal&&<div className="modal-backdrop"><form className="client-modal operation-modal" onSubmit={event=>{event.preventDefault();const values=form(event);void run(
-                ()=>updateBooking(pickupModal.id,{status:"active",pickupDetails:{km:values.km,fuel:values.fuel,effectiveAt:values.effectiveAt,notes:values.notes}}),
-                "Predarea vehiculului a fost confirmată.",()=>setPickupModal(null))}}>
-                <div className="modal-title"><div><small>Predare către client</small><h2>{pickupModal.make} {pickupModal.model} · {pickupModal.plate}</h2></div><button type="button" className="modal-close" onClick={()=>setPickupModal(null)}>×</button></div>
-                <div className="operation-confirm"><div><small>Client</small><strong>{pickupModal.customer}</strong></div><div><small>Perioadă</small><strong>{pickupModal.start} {pickupModal.pickupTime} — {pickupModal.finish} {pickupModal.returnTime}</strong></div></div>
-                <div className="modal-grid"><label>Kilometraj la predare<input name="km" type="number" min="0" max="5000000" required value={pickupKm} onChange={event=>setPickupKm(event.target.value)}/></label>
-                  <label>Combustibil la predare (%)<input name="fuel" type="number" min="0" max="100" required value={pickupFuel} onChange={event=>setPickupFuel(event.target.value)}/></label>
-                  <label>Data și ora efectivă<input name="effectiveAt" type="datetime-local" required defaultValue={localDateTime()}/></label>
-                  <label>Observații despre vehicul<textarea name="notes" maxLength={1000} value={pickupNotes} onChange={event=>setPickupNotes(event.target.value)}/></label></div>
-                <div className="modal-actions"><button type="button" className="secondary" onClick={()=>setPickupModal(null)}>Renunță</button><button disabled={busy}>Confirmă predarea</button></div>
-              </form></div>}
-              {returnModal&&<div className="modal-backdrop"><form className="client-modal operation-modal" onSubmit={event=>{event.preventDefault();const values=form(event);void run(
-                ()=>updateBooking(returnModal.id,{status:"returned",returnDetails:{km:values.km,fuel:values.fuel,effectiveAt:values.effectiveAt,notes:values.notes}}),
-                "Returnarea vehiculului a fost înregistrată.",()=>setReturnModal(null))}}>
-                <div className="modal-title"><div><small>Returnare de la client</small><h2>{returnModal.make} {returnModal.model} · {returnModal.plate}</h2></div><button type="button" className="modal-close" onClick={()=>setReturnModal(null)}>×</button></div>
-                <div className="operation-confirm"><div><small>Client</small><strong>{returnModal.customer}</strong></div><div><small>Predare inițială</small><strong>{returnModal.pickupKm??"—"} km · {returnModal.pickupFuel??"—"}% combustibil</strong></div></div>
-                <div className="modal-grid"><label>Kilometraj la returnare<input name="km" type="number" min={returnModal.pickupKm||0} max="5000000" required value={returnKm} onChange={event=>setReturnKm(event.target.value)}/><small>Diferență: {returnKm&&returnModal.pickupKm!=null?Math.max(0,Number(returnKm)-returnModal.pickupKm):0} km</small></label>
-                  <label>Combustibil la returnare (%)<input name="fuel" type="number" min="0" max="100" required value={returnFuel} onChange={event=>setReturnFuel(event.target.value)}/><small>Diferență: {returnModal.pickupFuel!=null&&returnFuel?Number(returnFuel)-returnModal.pickupFuel:0}%</small></label>
-                  <label>Data și ora efectivă<input name="effectiveAt" type="datetime-local" required defaultValue={localDateTime()}/></label>
-                  <label>Observații și daune<textarea name="notes" maxLength={1000} value={returnNotes} onChange={event=>setReturnNotes(event.target.value)}/></label></div>
-                <div className="modal-actions"><button type="button" className="secondary" onClick={()=>setReturnModal(null)}>Renunță</button><button disabled={busy}>Confirmă returnarea</button></div>
-              </form></div>}
             </>
   );
 }

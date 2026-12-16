@@ -15,6 +15,7 @@ export const permissions = [
   "accounts.manage",
   "users.manage",
   "roles.manage",
+  "passwords.manage",
   "company.view",
   "company.write",
   "maintenance.view",
@@ -27,16 +28,6 @@ export type Actor = {
   role: string;
   permissions: Permission[];
   active?: boolean;
-};
-export const roles: Record<string, Permission[]> = {
-  client: ["bookings.view", "bookings.create"],
-  agent: [
-    "dashboard.view", "bookings.view", "bookings.create", "bookings.manage",
-    "fleet.view", "documents.view", "documents.write", "clients.view", "clients.write",
-  ],
-  administrator: [...permissions],
-  master: [...permissions],
-  custom: [],
 };
 export function actor(req: Request): Actor {
   return JSON.parse(String(req.headers["x-actor"]));

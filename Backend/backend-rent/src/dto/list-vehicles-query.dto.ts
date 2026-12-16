@@ -53,4 +53,9 @@ export class ListVehiclesQueryDto {
   @IsNumber()
   @Min(0)
   rateMax?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(16)
+  state?: string;
 }

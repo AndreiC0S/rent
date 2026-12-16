@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import {
   day,
   docs,
+  invalidateApiCache,
+  DEADLINE_WARNING_DAYS,
   type AccessRole,
   type Actor,
   type Booking,
@@ -22,6 +24,8 @@ import { Accounts } from "@/features/accounts/components/Accounts";
 import { CompanyPanel } from "@/features/company/components/CompanyPanel";
 import { MaintenancePanel } from "@/features/maintenance/components/MaintenancePanel";
 import { ProfilePanel } from "@/features/auth/components/ProfilePanel";
+import { PasswordRequestsPanel } from "@/features/password-requests/components/PasswordRequestsPanel";
+import { listPasswordRequests } from "@/features/password-requests/api";
 import { LogoutIcon, NavIcon } from "./NavIcon";
 import {
   pageTitles,
@@ -31,7 +35,7 @@ import {
   type Tab,
 } from "../types";
 import { emptyVehicleFilters, type VehicleFilterState } from "@/features/fleet/types";
-import { listCars, fleetSummary as loadFleetSummary, saveCar } from "@/features/fleet/api";
+import { listCars, listAllCars, fleetSummary as loadFleetSummary, saveCar, FLEET_PAGE_SIZE } from "@/features/fleet/api";
 import { listBookings } from "@/features/bookings/api";
 import { listClients } from "@/features/clients/api";
 import { logout } from "@/features/auth/api";
@@ -70,6 +74,7 @@ function tabAllowed(user: Actor, tab: Tab) {
   if (tab === "Documente" || tab === "Template-uri") return user.permissions.includes("documents.view");
   if (tab === "Clienți") return user.permissions.includes("clients.view");
   if (tab === "Conturi") return user.permissions.includes("accounts.manage");
+  if (tab === "Cereri parolă") return user.permissions.includes("passwords.manage");
   if (tab === "Companie") return user.permissions.includes("company.view");
   return false;
 }
@@ -80,9 +85,10 @@ export function Desk({ user, exit }: { user: Actor; exit: () => void }) {
     const fromUrl = readTabFromUrl();
     return fromUrl && tabAllowed(user, fromUrl) ? fromUrl : firstTab;
   }),
-    [carResult, setCarResult] = useState<Page<Car>>({items:[],total:0,page:1,pageSize:10,pages:1}),
+    [carResult, setCarResult] = useState<Page<Car>>({items:[],total:0,page:1,pageSize:FLEET_PAGE_SIZE,pages:1}),
+    [allCars, setAllCars] = useState<Car[]>([]),
     [fleetSummary,setFleetSummary]=useState({total:0,available:0,service:0,rented:0}),
-    [carQuery,setCarQuery]=useState(""),[carPage,setCarPage]=useState(1),
+    [carQuery,setCarQuery]=useState(""),[carPage,setCarPage]=useState(1),[carPageSize,setCarPageSize]=useState(FLEET_PAGE_SIZE),
     [fleetFilters,setFleetFilters]=useState<VehicleFilterState>({...emptyVehicleFilters}),
     [bookings, setBookings] = useState<Booking[]>([]),
     [clientResult,setClientResult] = useState<Page<Client>>({items:[],total:0,page:1,pageSize:10,pages:1}),
@@ -95,8 +101,31 @@ export function Desk({ user, exit }: { user: Actor; exit: () => void }) {
     [editing, edit] = useState<Car | null | undefined>(),
     [notice, setNotice] = useState(""),
     [reload, refresh] = useState(0),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [presetVehicleId, setPresetVehicleId] = useState<number | null>(null);
   const can = (p: string) => user.permissions.includes(p);
+  const canManagePasswords = can("passwords.manage");
+  const [pendingPasswordRequests, setPendingPasswordRequests] = useState(0);
+  // Numărul de cereri pentru care s-a închis bannerul; reapare doar dacă vin cereri noi.
+  const [dismissedPasswordRequests, setDismissedPasswordRequests] = useState(0);
+  useEffect(() => {
+    if (!canManagePasswords) return;
+    let live = true;
+    const poll = () => {
+      invalidateApiCache("/users/password-requests");
+      listPasswordRequests()
+        .then((rows) => {
+          if (live) setPendingPasswordRequests(rows.filter((r) => r.status === "pending").length);
+        })
+        .catch(() => {});
+    };
+    poll();
+    const timer = window.setInterval(poll, 60000);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+    };
+  }, [canManagePasswords, reload]);
   const cars=carResult.items;
   const setTab = (next: Tab) => {
     setTabState(next);
@@ -108,8 +137,10 @@ export function Desk({ user, exit }: { user: Actor; exit: () => void }) {
   useEffect(() => {
     let live = true;
     setLoadError(false);
+    const canSeeFleet = can("fleet.view")||can("documents.view")||can("dashboard.view")||can("maintenance.view");
     Promise.all([
-      (can("fleet.view")||can("documents.view")||can("dashboard.view")||can("maintenance.view")) ? listCars(carQuery,fleetFilters,carPage) : Promise.resolve({items:[],total:0,page:1,pageSize:10,pages:1}),
+      canSeeFleet ? listCars(carQuery,fleetFilters,carPage,carPageSize) : Promise.resolve({items:[],total:0,page:1,pageSize:carPageSize,pages:1}),
+      canSeeFleet ? listAllCars() : Promise.resolve({items:[],total:0,page:1,pageSize:100,pages:1}),
       can("bookings.view") ? listBookings() : Promise.resolve([]),
       user.permissions.includes("accounts.manage")
         ? listUsers()
@@ -120,9 +151,10 @@ export function Desk({ user, exit }: { user: Actor; exit: () => void }) {
       can("clients.view") ? listClients(clientQuery,clientPage) : Promise.resolve({items:[],total:0,page:1,pageSize:10,pages:1}),
       can("dashboard.view") ? loadFleetSummary() : Promise.resolve({total:0,available:0,service:0,rented:0}),
     ])
-      .then(([c, b, u, roleList, customerList,summary]) => {
+      .then(([c, all, b, u, roleList, customerList,summary]) => {
         if (live) {
           setCarResult(c);
+          setAllCars(all.items);
           setBookings(b);
           setUsers(u);
           setRoles(roleList);
@@ -138,7 +170,7 @@ export function Desk({ user, exit }: { user: Actor; exit: () => void }) {
     return () => {
       live = false;
     };
-  }, [user, reload, carQuery, carPage, fleetFilters, clientQuery, clientPage]);
+  }, [user, reload, carQuery, carPage, carPageSize, fleetFilters, clientQuery, clientPage]);
   async function run(
     action: () => Promise<unknown>,
     message: string,
@@ -159,7 +191,7 @@ export function Desk({ user, exit }: { user: Actor; exit: () => void }) {
       setBusy(false);
     }
   }
-  const deadlines = cars
+  const deadlines = allCars
     .flatMap((c) =>
       Object.entries(c.docs)
         .filter((v): v is [string, string] => !!v[1])
@@ -187,12 +219,13 @@ export function Desk({ user, exit }: { user: Actor; exit: () => void }) {
       tabs: [
         ...(can("documents.view") ? ["Documente" as const, "Template-uri" as const] : []),
         ...(can("accounts.manage") ? ["Conturi" as const] : []),
+        ...(canManagePasswords ? ["Cereri parolă" as const] : []),
         ...(can("company.view") ? ["Companie" as const] : []),
         "Profil",
       ],
     },
   ];
-  const urgentDeadlines = deadlines.filter((d) => d.days <= 30).length;
+  const urgentDeadlines = deadlines.filter((d) => d.days <= DEADLINE_WARNING_DAYS).length;
   const initials = user.email.split("@")[0].split(/[._-]/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("") || "U";
   const roleLabel = roles.find((r) => r.code === user.role)?.label
     ?? ({ master: "Master", administrator: "Administrator", agent: "Agent", client: "Client" } as Record<string, string>)[user.role]
@@ -226,7 +259,10 @@ export function Desk({ user, exit }: { user: Actor; exit: () => void }) {
                   <NavIcon tab={t} />
                   <span>{tabLabels[t]}</span>
                   {t === "Flotă" && urgentDeadlines > 0 ? (
-                    <b title="Documente care expiră în 30 de zile">{urgentDeadlines}</b>
+                    <b title={`Documente care expiră în ${DEADLINE_WARNING_DAYS} de zile`}>{urgentDeadlines}</b>
+                  ) : null}
+                  {t === "Cereri parolă" && pendingPasswordRequests > 0 ? (
+                    <b className="is-alert" title="Cereri în așteptare">{pendingPasswordRequests}</b>
                   ) : null}
                 </button>
               ))}
@@ -234,11 +270,18 @@ export function Desk({ user, exit }: { user: Actor; exit: () => void }) {
           ))}
         </nav>
         <div className="session">
-          <span className="avatar" aria-hidden="true">{initials}</span>
-          <span className="session-info">
-            <span className="user" title={user.email}>{user.email}</span>
-            <small>{roleLabel}</small>
-          </span>
+          <button
+            type="button"
+            className="session-link"
+            title="Contul meu"
+            onClick={() => setTab("Profil")}
+          >
+            <span className="avatar" aria-hidden="true">{initials}</span>
+            <span className="session-info">
+              <span className="user" title={user.email}>{user.email}</span>
+              <small>{roleLabel}</small>
+            </span>
+          </button>
           <button
             title="Ieșire din cont"
             aria-label="Ieșire din cont"
@@ -264,6 +307,29 @@ export function Desk({ user, exit }: { user: Actor; exit: () => void }) {
               )}
             </div>
           </div>
+          {canManagePasswords &&
+            pendingPasswordRequests > dismissedPasswordRequests &&
+            tab !== "Cereri parolă" && (
+              <div role="alert" className="alert-banner">
+                <span className="alert-dot" aria-hidden="true" />
+                <span>
+                  {pendingPasswordRequests === 1
+                    ? "Ai o cerere de schimbare a parolei în așteptare."
+                    : `Ai ${pendingPasswordRequests} cereri de schimbare a parolei în așteptare.`}
+                </span>
+                <button type="button" className="text-action" onClick={() => setTab("Cereri parolă")}>
+                  Vezi cererile
+                </button>
+                <button
+                  type="button"
+                  className="alert-close"
+                  aria-label="Închide notificarea"
+                  onClick={() => setDismissedPasswordRequests(pendingPasswordRequests)}
+                >
+                  ×
+                </button>
+              </div>
+            )}
           {notice && (
             <div role="status" className="notice">
               {notice}
@@ -271,7 +337,7 @@ export function Desk({ user, exit }: { user: Actor; exit: () => void }) {
           )}
           {(tab === "Dashboard" || tab === "Clienți") && (!deskReady || loadError) &&
             (loadError ? <button className="secondary" onClick={()=>refresh(n=>n+1)}>Reîncarcă datele</button> : <p>Se încarcă datele…</p>)}
-          {tab === "Dashboard" && deskReady && !loadError && <Dashboard fleet={fleetSummary} bookings={bookings} users={users} clientCount={clientTotal} showUsers={can("accounts.manage")} navigate={setTab}/>}
+          {tab === "Dashboard" && deskReady && !loadError && <Dashboard fleet={fleetSummary} bookings={bookings} users={users} clientCount={clientTotal} showUsers={can("accounts.manage")} deadlines={deadlines} navigate={setTab}/>}
           {can("clients.view") && deskReady && !loadError && (
             <Clients
               active={tab === "Clienți"}
@@ -285,6 +351,7 @@ export function Desk({ user, exit }: { user: Actor; exit: () => void }) {
             active={tab === "Rezervări"}
             can={can}
             bookings={bookings}
+            cars={allCars}
             users={users}
             clientResult={clientResult}
             clientQuery={clientQuery}
@@ -297,22 +364,33 @@ export function Desk({ user, exit }: { user: Actor; exit: () => void }) {
             setClientTotal={setClientTotal}
             setClientQuery={setClientQuery}
             setClientPage={setClientPage}
+            presetVehicleId={presetVehicleId}
           />
           {tab === "Flotă" && (
             <FleetHub
               canFleetWrite={can("fleet.write")}
+              canViewMaintenance={can("maintenance.view")}
+              canReserve={can("bookings.create")}
+              busy={busy}
               cars={cars}
+              allCars={allCars}
               carResult={carResult}
               carQuery={carQuery}
               carPage={carPage}
+              pageSize={carPageSize}
               fleetFilters={fleetFilters}
               deadlines={deadlines}
+              bookings={bookings}
               editing={editing}
               onQuery={(value) => {
                 setCarQuery(value);
                 setCarPage(1);
               }}
               onPage={setCarPage}
+              onPageSize={(size) => {
+                setCarPageSize(size);
+                setCarPage(1);
+              }}
               onFilters={(value) => {
                 setFleetFilters(value);
                 setCarPage(1);
@@ -324,6 +402,26 @@ export function Desk({ user, exit }: { user: Actor; exit: () => void }) {
                   () => saveCar(editing ? editing.id : null, b),
                   "Vehicul salvat.",
                   () => edit(undefined),
+                )
+              }
+              onRefresh={() => refresh((n) => n + 1)}
+              onReserve={(carId) => {
+                setPresetVehicleId(carId);
+                setTab("Rezervări");
+              }}
+              onMarkReady={(car) =>
+                run(
+                  () =>
+                    saveCar(car.id, {
+                      make: car.make,
+                      model: car.model,
+                      plate: car.plate,
+                      rate: car.rate,
+                      state: "ready",
+                      docs: car.docs,
+                      images: car.images,
+                    }),
+                  "Vehiculul a fost verificat și este disponibil.",
                 )
               }
             />
@@ -365,6 +463,9 @@ export function Desk({ user, exit }: { user: Actor; exit: () => void }) {
               canWrite={can("company.write")}
               canLookup={can("clients.write")}
             />
+          )}
+          {tab === "Cereri parolă" && canManagePasswords && (
+            <PasswordRequestsPanel user={user} busy={busy} reload={reload} onRun={run} />
           )}
           {tab === "Profil" && (
             <ProfilePanel user={user} busy={busy} exit={exit} onRun={run} />

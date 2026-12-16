@@ -2,6 +2,7 @@ import { api } from "./client";
 
 export type AuditLogEntry = {
   id: number;
+  actorId: number | null;
   actorEmail: string | null;
   action: string;
   entityType: string;
@@ -18,5 +19,5 @@ export const listAuditLog = (filter?: {
   if (filter?.entityType) params.set("entityType", filter.entityType);
   if (filter?.entityId != null) params.set("entityId", String(filter.entityId));
   const q = params.toString();
-  return api<AuditLogEntry[]>("/auth/audit-log" + (q ? `?${q}` : ""));
+  return api<AuditLogEntry[]>("/users/audit-log" + (q ? `?${q}` : ""));
 };

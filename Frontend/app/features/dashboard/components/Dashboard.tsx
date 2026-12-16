@@ -1,6 +1,8 @@
 import type { CSSProperties, ReactNode } from "react";
-import { day, money, statuses, type Actor, type Booking } from "@/shared/api";
+import { day, money, statuses, DEADLINE_WARNING_DAYS, type Actor, type Booking } from "@/shared/api";
 import type { Tab } from "@/features/shell/types";
+import type { Deadline } from "@/features/documents/components/DocumentsPanel";
+import { writeFleetView } from "@/features/fleet/components/FleetHub";
 import { BookingOrigin } from "./BookingOrigin";
 
 function MetricIcon({ children }: { children: ReactNode }) {
@@ -22,6 +24,7 @@ type Props = {
   users: Actor[];
   showUsers: boolean;
   clientCount: number;
+  deadlines: Deadline[];
   navigate: (tab: Tab) => void;
 };
 
@@ -31,6 +34,7 @@ export function Dashboard({
   users,
   showUsers,
   clientCount,
+  deadlines,
   navigate,
 }: Props) {
   const today = day();
@@ -63,6 +67,11 @@ export function Dashboard({
   });
   const maxChart = Math.max(1, ...chartDays.map((item) => item.value));
   const chartTotal = chartDays.reduce((total, item) => total + item.value, 0);
+  const upcomingDocs = deadlines.filter((d) => d.days <= DEADLINE_WARNING_DAYS).slice(0, 5);
+  const goToDocuments = () => {
+    writeFleetView("documente");
+    navigate("Flotă");
+  };
   return (
     <>
       <div className="metrics">
@@ -247,37 +256,64 @@ export function Dashboard({
           ))}
           {!recent.length && <p>Nu există rezervări înregistrate.</p>}
         </section>
-        <section className="panel agenda-card">
-          <div className="panel-title">
-            <h2>Agenda de azi</h2>
-            <span className="chart-period">{pickups.length + returns.length} operațiuni</span>
-          </div>
-          {[...pickups, ...returns].map((b) => {
-            const kind = b.status === "confirmed" ? "pickup" : b.finish < today ? "late" : "return";
-            return (
-              <article key={b.id} className={`agenda-item is-${kind}`}>
-                <span className="agenda-kind">
-                  {kind === "pickup" ? "↗" : "↙"}
-                </span>
-                <div>
-                  <small>
-                    {kind === "pickup" ? "Predare" : kind === "late" ? `Returnare întârziată · ${b.finish}` : "Returnare"}
-                  </small>
-                  <strong>{b.customer}</strong>
-                  <p>
-                    {b.make} {b.model} · <span className="plate-inline">{b.plate}</span>
-                  </p>
-                </div>
-              </article>
-            );
-          })}
-          {pickups.length + returns.length === 0 && (
-            <div className="empty-state">
-              <span>✓</span>
-              <p>Agenda de azi este liberă.</p>
+        <div className="dashboard-side-stack">
+          <section className="panel agenda-card">
+            <div className="panel-title">
+              <h2>Agenda de azi</h2>
+              <span className="chart-period">{pickups.length + returns.length} operațiuni</span>
             </div>
-          )}
-        </section>
+            {[...pickups, ...returns].map((b) => {
+              const kind = b.status === "confirmed" ? "pickup" : b.finish < today ? "late" : "return";
+              return (
+                <article key={b.id} className={`agenda-item is-${kind}`}>
+                  <span className="agenda-kind">
+                    {kind === "pickup" ? "↗" : "↙"}
+                  </span>
+                  <div>
+                    <small>
+                      {kind === "pickup" ? "Predare" : kind === "late" ? `Returnare întârziată · ${b.finish}` : "Returnare"}
+                    </small>
+                    <strong>{b.customer}</strong>
+                    <p>
+                      {b.make} {b.model} · <span className="plate-inline">{b.plate}</span>
+                    </p>
+                  </div>
+                </article>
+              );
+            })}
+            {pickups.length + returns.length === 0 && (
+              <div className="empty-state">
+                <span>✓</span>
+                <p>Agenda de azi este liberă.</p>
+              </div>
+            )}
+          </section>
+          <section className="panel documents-card">
+            <div className="panel-title">
+              <h2>Documente aproape de expirare</h2>
+              <button className="text-action" onClick={goToDocuments}>
+                Vezi toate
+              </button>
+            </div>
+            {upcomingDocs.map(({ c, label, d, days }) => (
+              <article key={c.id + label} className="document-item">
+                <div>
+                  <small>{c.plate} · {c.make} {c.model}</small>
+                  <h3>{label}</h3>
+                </div>
+                <p className={days < 0 ? "warn is-expired" : "warn"}>
+                  {days < 0 ? "Expirat" : days === 0 ? "Expiră azi" : `${days} zile`}
+                </p>
+              </article>
+            ))}
+            {!upcomingDocs.length && (
+              <div className="empty-state">
+                <span>✓</span>
+                <p>Niciun document nu expiră în următoarele {DEADLINE_WARNING_DAYS} de zile.</p>
+              </div>
+            )}
+          </section>
+        </div>
       </div>
     </>
   );

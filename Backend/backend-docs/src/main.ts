@@ -11,6 +11,7 @@ import { DocumentTemplate } from "./entities/document-template.entity";
 import { GeneratedContract } from "./entities/generated-contract.entity";
 import { Health, internalKey } from "./server";
 import { ensureDrive } from "./storage";
+import { VehicleImages } from "./vehicle-images.controller";
 
 try {
   process.loadEnvFile(".env");
@@ -39,7 +40,7 @@ try {
       GeneratedContract,
     ]),
   ],
-  controllers: [Health, Documents],
+  controllers: [Health, Documents, VehicleImages],
   providers: [DocumentsService],
 })
 class DocsModule {}

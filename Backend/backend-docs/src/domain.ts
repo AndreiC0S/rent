@@ -4,6 +4,8 @@ import type { Request } from "express";
 export const permissions = [
   "documents.view",
   "documents.write",
+  "fleet.view",
+  "fleet.write",
 ] as const;
 export type Permission = (typeof permissions)[number];
 export type Actor = {

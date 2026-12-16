@@ -2,7 +2,7 @@ import { IsIn, IsOptional, IsString, MaxLength } from "class-validator";
 
 export class ListAuditLogDto {
   @IsOptional()
-  @IsIn(["user", "role", "company", "booking", "client", "maintenance", "damage"])
+  @IsIn(["user", "role", "company", "booking", "client", "maintenance", "damage", "car"])
   entityType?: string;
 
   @IsOptional()

@@ -78,6 +78,12 @@ const icons: Record<Tab, ReactNode> = {
       <path d="M13.5 19a4.5 4.5 0 0 1 7 0" />
     </>
   ),
+  "Cereri parolă": (
+    <>
+      <rect x="5" y="10.5" width="14" height="10" rx="2" />
+      <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3M12 14.5v2.5" />
+    </>
+  ),
   Companie: (
     <>
       <rect x="5" y="3.5" width="10" height="17" rx="1" />

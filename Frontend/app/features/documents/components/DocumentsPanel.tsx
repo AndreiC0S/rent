@@ -1,4 +1,4 @@
-import type { Car } from "@/shared/api";
+import { DEADLINE_WARNING_DAYS, type Car } from "@/shared/api";
 
 export type Deadline = {
   c: Car;
@@ -8,10 +8,12 @@ export type Deadline = {
 };
 
 export function DocumentsPanel({ deadlines }: { deadlines: Deadline[] }) {
+  const upcoming = deadlines.filter((d) => d.days <= DEADLINE_WARNING_DAYS);
   return (
     <section className="panel">
-      <h2>Calendar expirări</h2>
-      {deadlines.map(({ c, label, d, days }) => (
+      <h2>Documente</h2>
+      <p>Documentele vehiculelor care expiră în următoarele {DEADLINE_WARNING_DAYS} de zile sau care au expirat deja.</p>
+      {upcoming.map(({ c, label, d, days }) => (
         <article key={c.id + label}>
           <div>
             <small>
@@ -21,7 +23,7 @@ export function DocumentsPanel({ deadlines }: { deadlines: Deadline[] }) {
           </div>
           <div>
             <strong>{d}</strong>
-            <p className={days <= 30 ? "warn" : ""}>
+            <p className={days < 0 ? "warn is-expired" : "warn"}>
               {days < 0
                 ? "Expirat"
                 : days === 0
@@ -31,8 +33,8 @@ export function DocumentsPanel({ deadlines }: { deadlines: Deadline[] }) {
           </div>
         </article>
       ))}
-      {!deadlines.length && (
-        <p>Datele de expirare se completează în fișa vehiculului.</p>
+      {!upcoming.length && (
+        <p>Niciun document nu expiră în următoarele {DEADLINE_WARNING_DAYS} de zile.</p>
       )}
     </section>
   );

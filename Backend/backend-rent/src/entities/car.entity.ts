@@ -31,6 +31,9 @@ export class Car {
   @Column({ type: "text" })
   docs!: string;
 
+  @Column({ type: "text", nullable: true })
+  images!: string | null;
+
   @OneToOne(() => CarProfile, (profile) => profile.car)
   profile?: CarProfile;
 

@@ -1,5 +1,4 @@
-import type { VehicleFilterState } from "../types";
-import { emptyVehicleFilters } from "../types";
+import { bodyTypes, emptyVehicleFilters, type VehicleFilterState } from "../types";
 
 export function VehicleFiltersPanel({
   value,
@@ -17,21 +16,7 @@ export function VehicleFiltersPanel({
           Caroserie
           <select value={value.body} onChange={(e) => field("body", e.target.value)}>
             <option value="">Toate</option>
-            {[
-              "Hatchback",
-              "Sedan",
-              "Break",
-              "SUV",
-              "Crossover",
-              "Coupé",
-              "Coupe",
-              "Cabriolet",
-              "Monovolum",
-              "Microbuz",
-              "Utilitară",
-              "Pickup",
-              "Altele",
-            ].map((v) => (
+            {bodyTypes.map((v) => (
               <option key={v}>{v}</option>
             ))}
           </select>

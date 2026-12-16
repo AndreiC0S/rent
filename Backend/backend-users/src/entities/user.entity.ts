@@ -1,7 +1,10 @@
-import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from "typeorm";
+import { Column, Entity, PrimaryGeneratedColumn } from "typeorm";
 import type { Permission } from "../domain";
-import { Session } from "./session.entity";
 
+/**
+ * Tabela `users` aparține acestui serviciu (doar el o sincronizează).
+ * backend-auth o citește prin SQL direct la login și `/auth/me`.
+ */
 @Entity("users")
 export class User {
   @PrimaryGeneratedColumn({ unsigned: true })
@@ -21,7 +24,4 @@ export class User {
 
   @Column({ type: "boolean", default: true })
   active!: boolean;
-
-  @OneToMany(() => Session, (session) => session.user)
-  sessions?: Session[];
 }

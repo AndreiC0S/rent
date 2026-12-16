@@ -8,7 +8,7 @@ const permissionGroups = [
   { label: "Documente", prefixes: ["documents."] },
   { label: "Clienți", prefixes: ["clients."] },
   { label: "Companie", prefixes: ["company."] },
-  { label: "Administrare", prefixes: ["accounts.", "users.", "roles."] },
+  { label: "Administrare", prefixes: ["accounts.", "users.", "roles.", "passwords."] },
 ];
 
 export function PermissionPicker({

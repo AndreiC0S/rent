@@ -1,5 +1,5 @@
 export type VehicleFilterState = Record<
-  "body" | "fuel" | "transmission" | "drive" | "rateMax",
+  "body" | "fuel" | "transmission" | "drive" | "rateMax" | "state",
   string
 >;
 export const emptyVehicleFilters: VehicleFilterState = {
@@ -8,4 +8,26 @@ export const emptyVehicleFilters: VehicleFilterState = {
   transmission: "",
   drive: "",
   rateMax: "",
+  state: "",
+};
+
+export const bodyTypes = [
+  "Hatchback",
+  "Sedan",
+  "Break",
+  "SUV",
+  "Crossover",
+  "Coupé",
+  "Cabriolet",
+  "Monovolum",
+  "Microbuz",
+  "Utilitară",
+  "Pickup",
+  "Altele",
+] as const;
+
+export const stateLabels: Record<string, string> = {
+  ready: "Disponibilă",
+  service: "În service",
+  inspection: "Necesită verificare",
 };

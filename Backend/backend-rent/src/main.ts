@@ -9,6 +9,7 @@ import { BookingRecord } from "./entities/booking-record.entity";
 import { Booking } from "./entities/booking.entity";
 import { CarProfile } from "./entities/car-profile.entity";
 import { Car } from "./entities/car.entity";
+import { VehicleBlock } from "./entities/vehicle-block.entity";
 import { RentService } from "./rent.service";
 import { Health, internalKey } from "./server";
 
@@ -22,6 +23,7 @@ const rentEntities = [
   Booking,
   BookingRecord,
   BookingHandover,
+  VehicleBlock,
 ];
 
 @Module({

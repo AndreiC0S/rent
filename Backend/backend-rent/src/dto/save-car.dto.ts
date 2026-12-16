@@ -1,10 +1,13 @@
 import { Type } from "class-transformer";
 import {
+  ArrayMaxSize,
+  IsArray,
   IsIn,
   IsNumber,
   IsObject,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
   ValidateNested,
 } from "class-validator";
@@ -37,4 +40,11 @@ export class SaveCarDto {
   @IsOptional()
   @IsObject()
   details?: Record<string, unknown>;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(3)
+  @IsString({ each: true })
+  @Matches(/^[a-f0-9]{32}\.(jpg|png|webp)$/, { each: true })
+  images?: string[];
 }

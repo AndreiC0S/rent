@@ -3,13 +3,18 @@ import { useState } from "react";
 import { listAuditLog, type AuditLogEntry } from "@/shared/api";
 import { err } from "@/shared/lib/errors";
 
-const actionLabels: Record<string, string> = {
+export const actionLabels: Record<string, string> = {
   "user.create": "Utilizator creat",
   "user.update": "Utilizator modificat",
   "user.delete": "Utilizator șters",
   "user.password_change": "Parolă schimbată de utilizator",
   "user.reset_link_create": "Link de resetare generat",
   "user.password_reset": "Parolă resetată prin link",
+  "password_request.create": "Cerere de schimbare parolă trimisă",
+  "password_request.approve": "Cerere de schimbare parolă aprobată",
+  "password_request.reject": "Cerere de schimbare parolă respinsă",
+  "password_request.cancel": "Cerere de schimbare parolă anulată",
+  "user.sessions_revoke": "Deconectare de pe celelalte dispozitive",
   "role.create": "Rol creat",
   "role.update": "Rol modificat",
   "company.update": "Date firmă modificate",
@@ -17,6 +22,12 @@ const actionLabels: Record<string, string> = {
   "booking.cancel": "Rezervare anulată",
   "booking.handover": "Vehicul predat",
   "booking.return": "Vehicul returnat",
+  "booking.no_show": "Client absent",
+  "booking.complete": "Închiriere finalizată",
+  "car.create": "Vehicul adăugat în flotă",
+  "car.update": "Vehicul actualizat",
+  "vehicle.block.create": "Interval blocat pentru vehicul",
+  "vehicle.block.delete": "Blocare vehicul ștearsă",
   "client.create": "Client creat",
   "client.update": "Client modificat",
   "client.bank_add": "Cont bancar adăugat",
@@ -26,7 +37,7 @@ const actionLabels: Record<string, string> = {
   "damage.update": "Daună actualizată",
 };
 
-function formatDetails(entry: AuditLogEntry): string {
+export function formatDetails(entry: AuditLogEntry): string {
   const d = (entry.details || {}) as Record<string, unknown>;
   const parts = (...values: unknown[]) =>
     values
@@ -52,6 +63,17 @@ function formatDetails(entry: AuditLogEntry): string {
           ? `${d.permissions.length} permisiuni`
           : null,
       );
+    case "password_request.create":
+      return parts(d.reason);
+    case "password_request.approve":
+    case "password_request.reject":
+      return parts(d.note);
+    case "user.password_change":
+      return typeof d.requestId === "number"
+        ? `Prin cererea de schimbare #${d.requestId}`
+        : "—";
+    case "user.sessions_revoke":
+      return typeof d.count === "number" ? `${d.count} sesiuni închise` : "—";
     case "company.update":
       return Object.keys(d).length ? `Câmpuri: ${Object.keys(d).join(", ")}` : "—";
     case "booking.create":
@@ -62,7 +84,15 @@ function formatDetails(entry: AuditLogEntry): string {
         typeof d.total === "number" ? `${d.total} RON` : null,
       );
     case "booking.cancel":
+    case "booking.no_show":
+    case "booking.complete":
       return parts(d.vehicle, d.period);
+    case "vehicle.block.create":
+    case "vehicle.block.delete":
+      return parts(d.vehicle, d.from && d.to ? `${d.from} – ${d.to}` : null, d.reason);
+    case "car.create":
+    case "car.update":
+      return parts(d.vehicle, d.state);
     case "booking.handover":
     case "booking.return":
       return parts(

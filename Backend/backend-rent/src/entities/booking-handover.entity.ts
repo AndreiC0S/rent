@@ -30,6 +30,12 @@ export class BookingHandover {
   @Column({ name: "pickup_notes", type: "varchar", length: 1000, nullable: true })
   pickupNotes!: string | null;
 
+  @Column({ name: "pickup_location", type: "varchar", length: 200, nullable: true })
+  pickupLocation!: string | null;
+
+  @Column({ name: "pickup_damage_points", type: "text", nullable: true })
+  pickupDamagePoints!: string | null;
+
   @Column({ name: "return_utc", type: "datetime", precision: 3, nullable: true })
   returnUtc!: Date | null;
 
@@ -41,4 +47,10 @@ export class BookingHandover {
 
   @Column({ name: "damage_notes", type: "varchar", length: 1000, nullable: true })
   damageNotes!: string | null;
+
+  @Column({ name: "return_location", type: "varchar", length: 200, nullable: true })
+  returnLocation!: string | null;
+
+  @Column({ name: "return_damage_points", type: "text", nullable: true })
+  returnDamagePoints!: string | null;
 }

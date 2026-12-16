@@ -1,3 +1,5 @@
+/** Threshold (in days) for flagging a vehicle document as "expiring soon" across the app. */
+export const DEADLINE_WARNING_DAYS = 21;
 export const docs: Record<string, string> = {
   rca: "RCA",
   casco: "CASCO",
@@ -19,6 +21,7 @@ export const rights: Record<string, string> = {
   "accounts.manage": "Administrare conturi",
   "users.manage": "Creare și editare utilizatori",
   "roles.manage": "Creare și editare roluri",
+  "passwords.manage": "Aprobare cereri de schimbare parolă",
   "company.view": "Vizualizare date firmă",
   "company.write": "Editare date firmă",
   "maintenance.view": "Vizualizare întreținere și daune",
@@ -40,9 +43,23 @@ export const roleRights: Record<string, string[]> = {
   administrator: Object.keys(rights),
   custom: [],
 };
+export const damageCodes: Record<string, string> = {
+  S: "Zgârietură",
+  OX: "Oxidare",
+  PC: "Lovitură vopsea",
+  GS: "Zgârietură geam",
+  D: "Îndoitură",
+  WS: "Pată de apă",
+  SW: "Vârtejuri",
+  DS: "Zgârietură adâncă",
+  C: "Crăpătură",
+  DM: "Daună",
+};
 export const statuses: Record<string, string> = {
   confirmed: "Confirmată",
   active: "În derulare",
   returned: "Returnată",
+  completed: "Finalizată",
   cancelled: "Anulată",
+  no_show: "Client absent",
 };

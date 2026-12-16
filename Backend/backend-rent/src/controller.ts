@@ -1,5 +1,6 @@
 import {
   Controller,
+  Delete,
   Get,
   Body,
   Param,
@@ -14,6 +15,8 @@ import { actor, requirePermission } from "./domain";
 import { AvailableVehiclesQueryDto } from "./dto/available-vehicles-query.dto";
 import { ChangeBookingStatusDto } from "./dto/change-booking-status.dto";
 import { CreateBookingDto } from "./dto/create-booking.dto";
+import { CreateVehicleBlockDto } from "./dto/create-vehicle-block.dto";
+import { ListVehicleBlocksQueryDto } from "./dto/list-vehicle-blocks-query.dto";
 import { ListVehiclesQueryDto } from "./dto/list-vehicles-query.dto";
 import { SaveCarDto } from "./dto/save-car.dto";
 import { RentService } from "./rent.service";
@@ -37,7 +40,7 @@ export class Rent {
   @Post("cars")
   add(@Req() req: Request, @Body() body: SaveCarDto) {
     requirePermission(req, "fleet.write");
-    return this.rent.saveCar(body);
+    return this.rent.saveCar(actor(req), body);
   }
 
   @Patch("cars/:id")
@@ -47,7 +50,7 @@ export class Rent {
     @Body() body: SaveCarDto,
   ) {
     requirePermission(req, "fleet.write");
-    return this.rent.saveCar(body, id);
+    return this.rent.saveCar(actor(req), body, id);
   }
 
   @Get("available")
@@ -75,5 +78,23 @@ export class Rent {
     @Body() body: ChangeBookingStatusDto,
   ) {
     return this.rent.changeBookingStatus(actor(req), id, body);
+  }
+
+  @Get("vehicle-blocks")
+  listVehicleBlocks(@Req() req: Request, @Query() query: ListVehicleBlocksQueryDto) {
+    this.rent.assertFleetListAccess(actor(req).permissions);
+    return this.rent.listVehicleBlocks(query);
+  }
+
+  @Post("vehicle-blocks")
+  createVehicleBlock(@Req() req: Request, @Body() body: CreateVehicleBlockDto) {
+    requirePermission(req, "fleet.write");
+    return this.rent.createVehicleBlock(actor(req), body);
+  }
+
+  @Delete("vehicle-blocks/:id")
+  deleteVehicleBlock(@Req() req: Request, @Param("id", ParseIntPipe) id: number) {
+    requirePermission(req, "fleet.write");
+    return this.rent.deleteVehicleBlock(actor(req), id);
   }
 }

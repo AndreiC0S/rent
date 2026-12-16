@@ -6,7 +6,7 @@ const ROOT = path.resolve(
   process.env.DRIVE_ROOT || path.join(process.cwd(), "..", "data", "drive"),
 );
 
-function safeJoin(kind: "templates" | "contracts" | "tmp", name: string) {
+function safeJoin(kind: "templates" | "contracts" | "images" | "tmp", name: string) {
   if (!/^[a-zA-Z0-9._-]+$/.test(name))
     throw new Error("Nume de fișier invalid.");
   const full = path.resolve(ROOT, kind, name);
@@ -19,6 +19,7 @@ function safeJoin(kind: "templates" | "contracts" | "tmp", name: string) {
 export async function ensureDrive() {
   await mkdir(path.join(ROOT, "templates"), { recursive: true });
   await mkdir(path.join(ROOT, "contracts"), { recursive: true });
+  await mkdir(path.join(ROOT, "images"), { recursive: true });
   await mkdir(path.join(ROOT, "tmp"), { recursive: true });
 }
 
@@ -27,7 +28,7 @@ export function newStorageKey(ext = ".docx") {
 }
 
 export async function saveBuffer(
-  kind: "templates" | "contracts",
+  kind: "templates" | "contracts" | "images",
   buffer: Buffer,
   ext = ".docx",
 ) {
@@ -38,14 +39,14 @@ export async function saveBuffer(
 }
 
 export async function readStored(
-  kind: "templates" | "contracts",
+  kind: "templates" | "contracts" | "images",
   key: string,
 ) {
   return readFile(safeJoin(kind, key));
 }
 
 export async function deleteStored(
-  kind: "templates" | "contracts",
+  kind: "templates" | "contracts" | "images",
   key: string,
 ) {
   try {

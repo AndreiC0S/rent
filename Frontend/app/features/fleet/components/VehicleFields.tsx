@@ -1,4 +1,5 @@
 import type { Car } from "@/shared/api";
+import { bodyTypes } from "../types";
 
 type VehicleField = {
   key: string;
@@ -33,20 +34,7 @@ const groups: { title: string; fields: VehicleField[] }[] = [
       {
         key: "body",
         label: "Caroserie",
-        options: [
-          "Hatchback",
-          "Sedan",
-          "Break",
-          "SUV",
-          "Crossover",
-          "Coupé",
-          "Cabriolet",
-          "Monovolum",
-          "Microbuz",
-          "Utilitară",
-          "Pickup",
-          "Altele",
-        ],
+        options: [...bodyTypes],
       },
       {
         key: "fuel",
@@ -150,24 +138,4 @@ export function VehicleFields({ car }: { car?: Car }) {
       </div>
     </details>
   ));
-}
-
-export function VehicleSpecs({ car }: { car: Car }) {
-  const entries = groups
-    .flatMap((group) => group.fields)
-    .filter(({ key }) => car.details?.[key] != null);
-  if (!entries.length) return null;
-  return (
-    <details>
-      <summary>Fișă vehicul</summary>
-      <dl className="vehicle-specs">
-        {entries.map(({ key, label }) => (
-          <div key={key}>
-            <dt>{label}</dt>
-            <dd>{car.details?.[key]}</dd>
-          </div>
-        ))}
-      </dl>
-    </details>
-  );
 }

@@ -2,25 +2,27 @@ import {
   Column,
   Entity,
   Index,
-  JoinColumn,
-  ManyToOne,
   PrimaryColumn,
+  CreateDateColumn,
 } from "typeorm";
-import { User } from "./user.entity";
+import { CREATED_AT_COLUMN } from "./timestamp-columns";
 
 @Entity("sessions")
 export class Session {
   @PrimaryColumn({ type: "char", length: 64, charset: "ascii" })
   token!: string;
 
+  @Index()
   @Column({ name: "user_id", type: "int", unsigned: true })
   userId!: number;
-
-  @ManyToOne(() => User, (user) => user.sessions, { onDelete: "CASCADE" })
-  @JoinColumn({ name: "user_id" })
-  user?: User;
 
   @Index()
   @Column({ type: "bigint" })
   expires!: number;
+
+  @CreateDateColumn(CREATED_AT_COLUMN)
+  createdAt!: Date;
+
+  @Column({ name: "user_agent", type: "varchar", length: 255, nullable: true })
+  userAgent!: string | null;
 }

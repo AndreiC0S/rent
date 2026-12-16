@@ -9,12 +9,13 @@ Backendul rulează pe Node.js 22.16+ și MySQL 8 cu InnoDB. Frontendul Next.js s
 3. În primul terminal, rulează `npm run start:backend`. Backendul compilează și pornește cele patru microservicii. Gateway-ul răspunde la http://localhost:4300/health.
 4. În al doilea terminal, rulează `npm run start:frontend` și deschide http://localhost:3000. Frontendul folosește API-ul configurat în `Frontend/.env.development`. Dacă schimbi portul interfeței, actualizează și `FRONTEND_ORIGIN` în gateway. Fiecare terminal își oprește propriul proces cu Ctrl+C.
 
-Contul inițial este `master@master.ro`, cu parola `master`. Poți seta `MASTER_INITIAL_PASSWORD` în serviciul de autentificare înainte de prima pornire sau schimba parola din Profil.
+Contul inițial este `master@master.ro`, cu parola `master`. Poți seta `MASTER_INITIAL_PASSWORD` în backend-users înainte de prima pornire.
 
 ## Servicii
 
 - `Backend/backend-apiGateway/` rutează cererile API. Aplică rate limiting general și limite separate pentru autentificare și înregistrare.
-- `Backend/backend-auth/` gestionează conturile, sesiunile, rolurile și permisiunile. Deține tabelele MySQL `users` și `sessions`.
+- `Backend/backend-auth/` (port 4311) se ocupă doar de autentificare: login, logout, înregistrare, `/auth/me`, sesiuni și resetarea parolei prin link. Deține tabelele `sessions` și `password_reset_tokens`. Citește `users` și `role_definitions` prin SQL direct. Expune rute interne `/internal/*` (neexpuse prin gateway) pentru backend-users.
+- `Backend/backend-users/` (port 4317) gestionează utilizatorii, rolurile, permisiunile, cererile de schimbare a parolei, pagina „Contul meu” și citirea jurnalului de audit (rute `/users/*`). Deține tabelele `users`, `role_definitions`, `password_change_requests` și `audit_log`. Creează rolurile de sistem și contul master la pornire. Are nevoie de `IDENTITY_PORT` pentru apelurile interne către backend-auth.
 - `Backend/backend-client/` gestionează fișele de persoane fizice și juridice, adresele și conturile bancare. Portul implicit este 4313. Folosește aceeași bază MySQL ca serviciul de închirieri pentru istoricul rezervărilor și asocierea clienților existenți prin ID.
 - `Backend/backend-rent/` gestionează flota, expirările documentelor și rezervările. Deține tabelele `cars` și `bookings`. O tranzacție blochează vehiculul la confirmarea rezervării pentru a evita suprapunerile.
 
