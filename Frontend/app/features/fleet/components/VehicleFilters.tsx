@@ -63,7 +63,7 @@ export function VehicleFiltersPanel({
           </select>
         </label>
         <label>
-          Tarif maxim/zi
+          Tarif maxim
           <input
             type="number"
             min="0"
@@ -74,7 +74,7 @@ export function VehicleFiltersPanel({
         <button
           type="button"
           className="secondary"
-          onClick={() => onChange({ ...emptyVehicleFilters })}
+          onClick={() => onChange({ ...emptyVehicleFilters, kind: value.kind, locationId: value.locationId })}
         >
           Resetează filtrele
         </button>

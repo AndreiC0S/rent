@@ -22,7 +22,7 @@ export function BookingDetailHeader({
           Contract #{booking.id} · {booking.customer}
         </h2>
         <p>
-          {booking.make} {booking.model} <Plate value={booking.plate} />
+          {booking.name || `${booking.make} ${booking.model}`} {booking.plate ? <Plate value={booking.plate} /> : null}
         </p>
       </div>
       <span className={`status status-${booking.status}`}>{statuses[booking.status] || booking.status}</span>

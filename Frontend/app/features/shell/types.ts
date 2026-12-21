@@ -2,6 +2,9 @@ export type Tab =
   | "Dashboard"
   | "Clienți"
   | "Rezervări"
+  | "Calendar"
+  | "Încasări"
+  | "Rapoarte"
   | "Flotă"
   | "Întreținere"
   | "Documente"
@@ -9,11 +12,15 @@ export type Tab =
   | "Conturi"
   | "Cereri parolă"
   | "Companie"
+  | "eFactura"
   | "Profil";
 
 export const tabSlugs: Record<Tab, string> = {
   Dashboard: "dashboard",
   Rezervări: "rezervari",
+  Calendar: "calendar",
+  Încasări: "incasari",
+  Rapoarte: "rapoarte",
   Flotă: "flota",
   Întreținere: "intretinere",
   Documente: "contracte",
@@ -22,6 +29,7 @@ export const tabSlugs: Record<Tab, string> = {
   Conturi: "utilizatori",
   "Cereri parolă": "cereri-parola",
   Companie: "firma",
+  eFactura: "efactura",
   Profil: "cont",
 };
 
@@ -46,20 +54,26 @@ export function writeTabToUrl(tab: Tab) {
 export function readTabFromUrl(): Tab | null {
   if (typeof window === "undefined") return null;
   const params = new URLSearchParams(window.location.search);
+  // Întoarcerea din autorizarea ANAF (?code=…&state=ef… sau ?anaf=…) deschide pagina firmei, unde e conexiunea.
+  if (/^ef[0-9a-f]{32}/.test(params.get("state") || "") || params.has("anaf")) return "Companie";
   return tabFromSlug(params.get("tab"), params.get("view"));
 }
 
 export const tabLabels: Record<Tab, string> = {
   Dashboard: "Prezentare generală",
   Rezervări: "Rezervări",
-  Flotă: "Flotă auto",
+  Calendar: "Calendar",
+  Încasări: "Încasări",
+  Rapoarte: "Rapoarte",
+  Flotă: "Resurse",
   Întreținere: "Întreținere",
   Documente: "Contracte",
   "Template-uri": "Template-uri",
   Clienți: "Clienți",
   Conturi: "Utilizatori",
   "Cereri parolă": "Cereri parolă",
-  Companie: "Date firmă",
+  Companie: "Companie",
+  eFactura: "eFactura",
   Profil: "Contul meu",
 };
 
@@ -72,13 +86,25 @@ export const pageTitles: Record<Tab, { title: string; subtitle: string }> = {
     title: "Rezervări",
     subtitle: "Disponibilitate, programări, predări și returnări.",
   },
+  Calendar: {
+    title: "Calendar",
+    subtitle: "Ocuparea tuturor resurselor pe zile: rezervări, închirieri în curs și blocaje.",
+  },
+  Încasări: {
+    title: "Încasări",
+    subtitle: "Plăți, restituiri, garanții, restanțe și cursul BNR.",
+  },
+  Rapoarte: {
+    title: "Rapoarte",
+    subtitle: "Venit, grad de ocupare și costuri pe resursă, în RON.",
+  },
   Flotă: {
-    title: "Flotă auto",
-    subtitle: "Administrare vehicule, documente și disponibilitate.",
+    title: "Resurse",
+    subtitle: "Vehicule, apartamente și utilaje: locații, documente și disponibilitate.",
   },
   Întreținere: {
     title: "Întreținere și daune",
-    subtitle: "Istoric service, reparații și rapoarte de daună pe vehicul.",
+    subtitle: "Istoric service, reparații și rapoarte de daună pe resursă.",
   },
   Documente: {
     title: "Contracte",
@@ -101,8 +127,12 @@ export const pageTitles: Record<Tab, { title: string; subtitle: string }> = {
     subtitle: "Aprobă sau respinge cererile utilizatorilor de a-și schimba parola.",
   },
   Companie: {
-    title: "Date firmă",
-    subtitle: "CUI, adresă și reprezentantul legal folosite în contracte.",
+    title: "Companie",
+    subtitle: "Datele firmei, ce închiriați și integrarea cu ANAF (RO e-Factura).",
+  },
+  eFactura: {
+    title: "eFactura",
+    subtitle: "Facturile primite și trimise prin SPV.",
   },
   Profil: {
     title: "Contul meu",

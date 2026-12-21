@@ -1,4 +1,4 @@
-import { day, type Booking, type Car } from "@/shared/api";
+import { day, kindStateLabels, type Booking, type Car } from "@/shared/api";
 
 export type VehicleStatus = {
   className: string;
@@ -37,14 +37,16 @@ export function vehicleStatus(car: Car, bookings: Booking[], today = day()): Veh
     .sort((a, b) => a.start.localeCompare(b.start))[0];
   const next = upcoming ? formatPeriod(upcoming.start, upcoming.finish) : undefined;
 
+  const labels = kindStateLabels[car.kind] ?? kindStateLabels.vehicle;
   if (car.state === "service")
-    return { className: "status-service", label: "În mentenanță", next };
+    return { className: "status-service", label: labels.service, next };
   if (car.state === "inspection")
-    return { className: "status-inspection", label: "Necesită verificare", next };
+    return { className: "status-inspection", label: labels.inspection, next };
+  if (!car.active) return { className: "status-service", label: "Inactivă", next };
   if (active)
     return {
       className: "status-rented",
-      label: "Închiriat",
+      label: car.kind === "apartment" ? "Ocupat" : "Închiriat",
       period: formatPeriod(active.start, active.finish),
       next,
     };

@@ -51,7 +51,7 @@ export class MaintenanceService {
     const rows = await this.dataSource.query("SELECT id FROM cars WHERE id=?", [
       vehicleId,
     ]);
-    if (!rows.length) throw new NotFoundException("Vehicul inexistent.");
+    if (!rows.length) throw new NotFoundException("Resursă inexistentă.");
   }
 
   async listMaintenance(query: ListMaintenanceQueryDto) {
@@ -70,7 +70,7 @@ export class MaintenanceService {
       `SELECT m.id,m.vehicle_id AS vehicleId,m.kind,m.description,m.cost/100.0 AS cost,m.odometer,
         DATE_FORMAT(m.performed_at,'%Y-%m-%d') AS performedAt,m.performed_by AS performedBy,m.status,
         m.created_by AS createdBy,DATE_FORMAT(m.created_at,'%Y-%m-%dT%H:%i:%sZ') AS createdAt,
-        c.make,c.model,c.plate
+        c.kind,c.name,c.make,c.model,c.plate
        FROM maintenance_records m LEFT JOIN cars c ON c.id=m.vehicle_id
        ${where} ORDER BY m.performed_at DESC,m.id DESC LIMIT 200`,
       params,
@@ -135,7 +135,7 @@ export class MaintenanceService {
       `SELECT d.id,d.vehicle_id AS vehicleId,d.booking_id AS bookingId,d.severity,d.description,
         d.cost/100.0 AS cost,DATE_FORMAT(d.reported_at,'%Y-%m-%d') AS reportedAt,d.status,
         d.created_by AS createdBy,DATE_FORMAT(d.created_at,'%Y-%m-%dT%H:%i:%sZ') AS createdAt,
-        c.make,c.model,c.plate
+        c.kind,c.name,c.make,c.model,c.plate
        FROM damage_reports d LEFT JOIN cars c ON c.id=d.vehicle_id
        ${where} ORDER BY d.reported_at DESC,d.id DESC LIMIT 200`,
       params,
@@ -185,11 +185,13 @@ export class MaintenanceService {
 
   private async vehicleLabel(vehicleId: number) {
     const rows = await this.dataSource.query(
-      "SELECT make,model,plate FROM cars WHERE id=?",
+      "SELECT name,make,model,plate FROM cars WHERE id=?",
       [vehicleId],
     );
-    const car = rows[0] as { make?: string; model?: string; plate?: string } | undefined;
-    return car ? `${car.make} ${car.model} · ${car.plate}` : `#${vehicleId}`;
+    const car = rows[0] as { name?: string | null; make?: string | null; model?: string | null; plate?: string | null } | undefined;
+    if (!car) return `#${vehicleId}`;
+    const name = car.name?.trim() || [car.make, car.model].filter(Boolean).join(" ");
+    return car.plate ? `${name} · ${car.plate}` : name;
   }
 
   async openSummary() {

@@ -13,6 +13,7 @@
     "start": "npm run start:backend",
     "test": "npm run build:api && node --test Backend/tests/integration.mjs",
     "start:backend": "npm --prefix Backend start",
-    "start:frontend": "npm --prefix Frontend run dev"
+    "start:frontend": "npm --prefix Frontend run dev",
+    "test:unit": "npm --prefix Backend/backend-rent run build && node --test Backend/tests/pricing.test.mjs"
   }
 }

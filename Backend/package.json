@@ -1,0 +1,9 @@
+{
+  "name": "rent-desk-backend",
+  "private": true,
+  "scripts": {
+    "install:services": "node scripts/services.mjs install",
+    "build": "node scripts/services.mjs build",
+    "start": "node scripts/services.mjs start"
+  }
+}

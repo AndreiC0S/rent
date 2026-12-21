@@ -1,8 +1,9 @@
-import { Injectable } from "@nestjs/common";
+import { BadRequestException, Injectable } from "@nestjs/common";
 import { InjectDataSource, InjectRepository } from "@nestjs/typeorm";
 import { DataSource, Repository } from "typeorm";
 import { UpdateCompanySettingsDto } from "./dto/update-company-settings.dto";
 import { CompanySettings } from "./entities/company-settings.entity";
+import { KIND_LABELS, parseKinds, RESOURCE_KINDS, type ResourceKind } from "./domain";
 
 const SINGLETON_ID = 1;
 
@@ -38,8 +39,45 @@ export class CompanyService {
       registrationNumber: row?.registrationNumber ?? null,
       address: row?.address ?? null,
       representative: row?.representative ?? null,
+      ...this.featuresOf(row),
       updatedAt: row?.updatedAt ?? null,
     };
+  }
+
+  private featuresOf(row: CompanySettings | null) {
+    return {
+      enabledKinds: parseKinds(row?.enabledKinds),
+      efacturaEnabled: row?.efacturaEnabled ?? true,
+    };
+  }
+
+  /** Opțiunile firmei de care depinde interfața; le poate citi orice utilizator autentificat. */
+  async features() {
+    return this.featuresOf(await this.settings.findOneBy({ id: SINGLETON_ID }));
+  }
+
+  /**
+   * Un tip nu poate fi dezactivat cât timp are rezervări confirmate sau în derulare:
+   * ele ar dispărea din ecrane, dar resursa ar rămâne ocupată.
+   */
+  private async assertCanDisable(kinds: ResourceKind[]) {
+    for (const kind of kinds) {
+      let open = 0;
+      try {
+        const rows = (await this.dataSource.query(
+          `SELECT COUNT(*) AS n FROM bookings b JOIN cars c ON c.id = b.vehicle
+           WHERE c.kind = ? AND b.status IN ('confirmed','active')`,
+          [kind],
+        )) as Array<{ n: number | string }>;
+        open = Number(rows[0]?.n ?? 0);
+      } catch {
+        /* backend-rent nu a creat încă tabelele — nu există rezervări */
+      }
+      if (open > 0)
+        throw new BadRequestException(
+          `Nu poți renunța la ${KIND_LABELS[kind]}: există ${open} rezervări confirmate sau în derulare. Finalizează-le sau anulează-le mai întâi.`,
+        );
+    }
   }
 
   async get() {
@@ -62,6 +100,13 @@ export class CompanyService {
     if (dto.address !== undefined) row.address = dto.address.trim() || null;
     if (dto.representative !== undefined)
       row.representative = dto.representative.trim() || null;
+    if (dto.enabledKinds !== undefined) {
+      const next = RESOURCE_KINDS.filter((k) => dto.enabledKinds!.includes(k));
+      const removed = parseKinds(row.enabledKinds).filter((k) => !next.includes(k));
+      await this.assertCanDisable(removed);
+      row.enabledKinds = next.join(",");
+    }
+    if (dto.efacturaEnabled !== undefined) row.efacturaEnabled = dto.efacturaEnabled;
     row.updatedBy = userId;
     const saved = await this.settings.save(row);
     await this.logAudit(userId, userEmail, { ...dto });

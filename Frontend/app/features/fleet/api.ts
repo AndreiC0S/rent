@@ -1,4 +1,4 @@
-import { api, type Car, type Page, type VehicleBlock } from "@/shared/api";
+import { api, type Car, type Page, type RentLocation, type ResourceMeta, type VehicleBlock } from "@/shared/api";
 import { emptyVehicleFilters, type VehicleFilterState } from "./types";
 
 export const FLEET_PAGE_SIZE = 10;
@@ -25,12 +25,12 @@ export const listCars = (
   filters: VehicleFilterState,
   page: number,
   pageSize?: number,
-) => api<Page<Car>>(`/rent/cars?${vehicleParams(query, filters, page, pageSize)}`);
+) => api<Page<Car>>(`/rent/resources?${vehicleParams(query, filters, page, pageSize)}`);
 
 /** Fetches the whole fleet (independent of the Fleet grid's own page/search/filter state) so
  * document-expiry widgets (Dashboard, "Documente" tab) always reflect every vehicle. */
 export const listAllCars = () =>
-  api<Page<Car>>(`/rent/cars?${vehicleParams("", emptyVehicleFilters, 1, 100)}`);
+  api<Page<Car>>(`/rent/resources?${vehicleParams("", emptyVehicleFilters, 1, 100)}`);
 
 export const listAvailableCars = (
   from: string,
@@ -38,18 +38,31 @@ export const listAvailableCars = (
   query: string,
   filters: VehicleFilterState,
   page: number,
+  times?: { fromTime?: string; toTime?: string },
 ) =>
   api<Page<Car>>(
-    `/rent/available?from=${from}&to=${to}&${vehicleParams(query, filters, page)}`,
+    `/rent/available?from=${from}&to=${to}` +
+      (times?.fromTime ? `&fromTime=${times.fromTime}` : "") +
+      (times?.toTime ? `&toTime=${times.toTime}` : "") +
+      `&${vehicleParams(query, filters, page)}`,
   );
 
-export const fleetSummary = () =>
-  api<{ total: number; available: number; service: number; rented: number }>(
-    "/rent/fleet-summary",
-  );
+export type FleetCounts = { total: number; available: number; service: number; rented: number };
+export type FleetSummary = FleetCounts & { byKind?: Record<string, FleetCounts> };
+export const fleetSummary = () => api<FleetSummary>("/rent/fleet-summary");
 
 export const saveCar = (id: number | null, body: unknown) =>
-  api("/rent/cars" + (id ? "/" + id : ""), id ? "PATCH" : "POST", body);
+  api<{ ok: true; id: number }>("/rent/resources" + (id ? "/" + id : ""), id ? "PATCH" : "POST", body);
+
+export const setResourceState = (id: number, state: string) =>
+  api(`/rent/resources/${id}/state`, "PATCH", { state });
+
+export const resourceMeta = () => api<ResourceMeta>("/rent/meta");
+
+export const listLocations = () => api<RentLocation[]>("/rent/locations");
+
+export const saveLocation = (id: number | null, body: { name: string; address?: string; phone?: string; active?: boolean }) =>
+  api<RentLocation>("/rent/locations" + (id ? "/" + id : ""), id ? "PATCH" : "POST", body);
 
 export const vehicleImageUrl = (key: string) =>
   (process.env.NEXT_PUBLIC_API_URL || "/api") + "/docs/vehicle-images/" + key;

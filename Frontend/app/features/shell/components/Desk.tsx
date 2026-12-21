@@ -18,10 +18,15 @@ import { Dashboard } from "@/features/dashboard/components/Dashboard";
 import { Clients } from "@/features/clients/components/Clients";
 import { BookingsPanel } from "@/features/bookings/components/BookingsPanel";
 import { FleetHub } from "@/features/fleet/components/FleetHub";
+import { FinancePanel } from "@/features/finance/components/FinancePanel";
+import { ReportsPanel } from "@/features/reports/components/ReportsPanel";
+import { CalendarPanel } from "@/features/calendar/components/CalendarPanel";
 import { ContractsPanel } from "@/features/documents/components/ContractsPanel";
 import { TemplatesPanel } from "@/features/documents/components/TemplatesPanel";
 import { Accounts } from "@/features/accounts/components/Accounts";
 import { CompanyPanel } from "@/features/company/components/CompanyPanel";
+import { CompanyFeaturesProvider, useCompanyFeatures } from "@/features/company/features";
+import { EfacturaPanel } from "@/features/efactura/components/EfacturaPanel";
 import { MaintenancePanel } from "@/features/maintenance/components/MaintenancePanel";
 import { ProfilePanel } from "@/features/auth/components/ProfilePanel";
 import { PasswordRequestsPanel } from "@/features/password-requests/components/PasswordRequestsPanel";
@@ -35,7 +40,7 @@ import {
   type Tab,
 } from "../types";
 import { emptyVehicleFilters, type VehicleFilterState } from "@/features/fleet/types";
-import { listCars, listAllCars, fleetSummary as loadFleetSummary, saveCar, FLEET_PAGE_SIZE } from "@/features/fleet/api";
+import { listCars, listAllCars, fleetSummary as loadFleetSummary, saveCar, setResourceState, FLEET_PAGE_SIZE } from "@/features/fleet/api";
 import { listBookings } from "@/features/bookings/api";
 import { listClients } from "@/features/clients/api";
 import { logout } from "@/features/auth/api";
@@ -69,6 +74,9 @@ function tabAllowed(user: Actor, tab: Tab) {
   if (tab === "Profil") return true;
   if (tab === "Dashboard") return user.permissions.includes("dashboard.view");
   if (tab === "Rezervări") return user.permissions.includes("bookings.view");
+  if (tab === "Calendar") return user.permissions.includes("bookings.view") || user.permissions.includes("fleet.view");
+  if (tab === "Încasări") return user.permissions.includes("finance.view");
+  if (tab === "Rapoarte") return user.permissions.includes("reports.view");
   if (tab === "Flotă") return user.permissions.includes("fleet.view");
   if (tab === "Întreținere") return user.permissions.includes("maintenance.view");
   if (tab === "Documente" || tab === "Template-uri") return user.permissions.includes("documents.view");
@@ -76,10 +84,28 @@ function tabAllowed(user: Actor, tab: Tab) {
   if (tab === "Conturi") return user.permissions.includes("accounts.manage");
   if (tab === "Cereri parolă") return user.permissions.includes("passwords.manage");
   if (tab === "Companie") return user.permissions.includes("company.view");
+  if (tab === "eFactura") return user.permissions.includes("efactura.view");
   return false;
 }
 
-export function Desk({ user, exit }: { user: Actor; exit: () => void }) {
+/** Eticheta paginii de resurse după ce închiriază firma: „Flotă” doar pentru vehicule, „Resurse” pentru mai multe tipuri. */
+function resourcesLabel(kinds: string[]) {
+  if (kinds.length > 1) return { label: "Resurse", subtitle: "Toate resursele închiriabile: locații, documente și disponibilitate." };
+  if (kinds[0] === "apartment") return { label: "Apartamente", subtitle: "Apartamente, locații, documente și disponibilitate." };
+  if (kinds[0] === "equipment") return { label: "Utilaje", subtitle: "Utilaje, locații, documente și disponibilitate." };
+  return { label: "Flotă", subtitle: "Vehicule, documente, locații și disponibilitate." };
+}
+
+export function Desk(props: { user: Actor; exit: () => void }) {
+  return (
+    <CompanyFeaturesProvider>
+      <DeskContent {...props} />
+    </CompanyFeaturesProvider>
+  );
+}
+
+function DeskContent({ user, exit }: { user: Actor; exit: () => void }) {
+  const features = useCompanyFeatures();
   const firstTab = defaultTab(user);
   const [tab, setTabState] = useState<Tab>(() => {
     const fromUrl = readTabFromUrl();
@@ -102,7 +128,8 @@ export function Desk({ user, exit }: { user: Actor; exit: () => void }) {
     [notice, setNotice] = useState(""),
     [reload, refresh] = useState(0),
     [busy, setBusy] = useState(false),
-    [presetVehicleId, setPresetVehicleId] = useState<number | null>(null);
+    [presetVehicleId, setPresetVehicleId] = useState<number | null>(null),
+    [presetBooking, setPresetBooking] = useState<{ id: number; n: number } | null>(null);
   const can = (p: string) => user.permissions.includes(p);
   const canManagePasswords = can("passwords.manage");
   const [pendingPasswordRequests, setPendingPasswordRequests] = useState(0);
@@ -127,6 +154,13 @@ export function Desk({ user, exit }: { user: Actor; exit: () => void }) {
     };
   }, [canManagePasswords, reload]);
   const cars=carResult.items;
+  // eFactura poate fi dezactivat din Companie: un link vechi spre pagina ei duce la Companie.
+  useEffect(() => {
+    if (features.loaded && !features.efacturaEnabled && tab === "eFactura")
+      setTab(can("company.view") ? "Companie" : firstTab);
+  }, [features.loaded, features.efacturaEnabled, tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  const resources = resourcesLabel(features.enabledKinds);
+  const labelOf = (t: Tab) => (t === "Flotă" ? resources.label : tabLabels[t]);
   const setTab = (next: Tab) => {
     setTabState(next);
     writeTabToUrl(next);
@@ -197,7 +231,7 @@ export function Desk({ user, exit }: { user: Actor; exit: () => void }) {
         .filter((v): v is [string, string] => !!v[1])
         .map(([k, d]) => ({
           c,
-          label: docs[k],
+          label: docs[k] ?? k,
           d,
           days: Math.round((Date.parse(d) - Date.parse(day())) / 86400000),
         })),
@@ -209,9 +243,18 @@ export function Desk({ user, exit }: { user: Actor; exit: () => void }) {
       tabs: [
         ...(can("dashboard.view") ? ["Dashboard" as const] : []),
         ...(can("bookings.view") ? ["Rezervări" as const] : []),
+        ...(can("bookings.view") || can("fleet.view") ? ["Calendar" as const] : []),
         ...(can("fleet.view") ? ["Flotă" as const] : []),
         ...(can("maintenance.view") ? ["Întreținere" as const] : []),
         ...(can("clients.view") ? ["Clienți" as const] : []),
+      ],
+    },
+    {
+      label: "Financiar",
+      tabs: [
+        ...(can("finance.view") ? ["Încasări" as const] : []),
+        ...(can("reports.view") ? ["Rapoarte" as const] : []),
+        ...(can("efactura.view") && features.efacturaEnabled ? ["eFactura" as const] : []),
       ],
     },
     {
@@ -233,8 +276,10 @@ export function Desk({ user, exit }: { user: Actor; exit: () => void }) {
   const hour = Number(new Intl.DateTimeFormat("ro-RO", { hour: "numeric", hour12: false, timeZone: "Europe/Bucharest" }).format(new Date()));
   const greeting = hour < 11 ? "Bună dimineața" : hour < 18 ? "Bună ziua" : "Bună seara";
   const heading = tab === "Dashboard"
-    ? { title: `${greeting}!`, subtitle: "Iată ce se întâmplă astăzi în flota ta." }
-    : pageTitles[tab];
+    ? { title: `${greeting}!`, subtitle: "Iată ce se întâmplă astăzi în firma ta." }
+    : tab === "Flotă"
+      ? { title: resources.label, subtitle: resources.subtitle }
+      : pageTitles[tab];
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -257,7 +302,7 @@ export function Desk({ user, exit }: { user: Actor; exit: () => void }) {
                   }}
                 >
                   <NavIcon tab={t} />
-                  <span>{tabLabels[t]}</span>
+                  <span>{labelOf(t)}</span>
                   {t === "Flotă" && urgentDeadlines > 0 ? (
                     <b title={`Documente care expiră în ${DEADLINE_WARNING_DAYS} de zile`}>{urgentDeadlines}</b>
                   ) : null}
@@ -365,7 +410,36 @@ export function Desk({ user, exit }: { user: Actor; exit: () => void }) {
             setClientQuery={setClientQuery}
             setClientPage={setClientPage}
             presetVehicleId={presetVehicleId}
+            presetBooking={presetBooking}
           />
+          {tab === "Încasări" && (
+            <FinancePanel
+              canWrite={can("finance.write")}
+              openBooking={
+                can("bookings.view")
+                  ? (id) => {
+                      setPresetBooking((p) => ({ id, n: (p?.n ?? 0) + 1 }));
+                      setTab("Rezervări");
+                    }
+                  : undefined
+              }
+            />
+          )}
+          {tab === "Rapoarte" && <ReportsPanel />}
+          {tab === "Calendar" && (
+            <CalendarPanel
+              canManage={can("bookings.manage")}
+              canCreate={can("bookings.create")}
+              openBooking={(id) => {
+                setPresetBooking((p) => ({ id, n: (p?.n ?? 0) + 1 }));
+                setTab("Rezervări");
+              }}
+              createFor={(resourceId) => {
+                setPresetVehicleId(resourceId);
+                setTab("Rezervări");
+              }}
+            />
+          )}
           {tab === "Flotă" && (
             <FleetHub
               canFleetWrite={can("fleet.write")}
@@ -400,7 +474,7 @@ export function Desk({ user, exit }: { user: Actor; exit: () => void }) {
               onSaveVehicle={(b) =>
                 run(
                   () => saveCar(editing ? editing.id : null, b),
-                  "Vehicul salvat.",
+                  "Resursă salvată.",
                   () => edit(undefined),
                 )
               }
@@ -411,17 +485,10 @@ export function Desk({ user, exit }: { user: Actor; exit: () => void }) {
               }}
               onMarkReady={(car) =>
                 run(
-                  () =>
-                    saveCar(car.id, {
-                      make: car.make,
-                      model: car.model,
-                      plate: car.plate,
-                      rate: car.rate,
-                      state: "ready",
-                      docs: car.docs,
-                      images: car.images,
-                    }),
-                  "Vehiculul a fost verificat și este disponibil.",
+                  () => setResourceState(car.id, "ready"),
+                  car.kind === "apartment"
+                    ? "Apartamentul a fost pregătit și este disponibil."
+                    : "Resursa a fost verificată și este disponibilă.",
                 )
               }
             />
@@ -462,6 +529,14 @@ export function Desk({ user, exit }: { user: Actor; exit: () => void }) {
             <CompanyPanel
               canWrite={can("company.write")}
               canLookup={can("clients.write")}
+              canViewEfactura={can("efactura.view")}
+              canWriteEfactura={can("efactura.write")}
+            />
+          )}
+          {tab === "eFactura" && (
+            <EfacturaPanel
+              canWrite={can("efactura.write")}
+              openCompany={can("company.view") ? () => setTab("Companie") : undefined}
             />
           )}
           {tab === "Cereri parolă" && canManagePasswords && (

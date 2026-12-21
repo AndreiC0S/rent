@@ -219,7 +219,7 @@ export class ClientsService implements OnModuleInit {
     if (!(await this.clients.findOne({ where: { id }, select: ["id"] })))
       throw new NotFoundException("Client inexistent.");
     return this.dataSource.query(
-      `SELECT b.id,DATE_FORMAT(b.start,'%Y-%m-%d') AS start,DATE_FORMAT(b.finish,'%Y-%m-%d') AS finish,b.status,b.total/100.0 AS amount,c.make,c.model,c.plate,
+      `SELECT b.id,DATE_FORMAT(b.start,'%Y-%m-%d') AS start,DATE_FORMAT(b.finish,'%Y-%m-%d') AS finish,b.status,b.total/100.0 AS amount,b.currency,c.kind,c.name,c.make,c.model,c.plate,
         r.creator_email AS creatorEmail, DATE_FORMAT(r.created_utc,'%Y-%m-%dT%H:%i:%sZ') AS createdAt
        FROM booking_records r JOIN bookings b ON b.id=r.booking_id JOIN cars c ON c.id=b.vehicle
        WHERE r.client_id=? ORDER BY b.start DESC,b.id DESC`,

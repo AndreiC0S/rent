@@ -1,0 +1,9 @@
+/dist
+/node_modules
+.env
+.env.*.local
+*.log
+
+# Date rămase din proiectul din care a fost preluat serviciul (nu se mai folosesc)
+/facturi
+/invoice_ids.db

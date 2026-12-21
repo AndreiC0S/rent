@@ -20,6 +20,12 @@ export const permissions = [
   "company.write",
   "maintenance.view",
   "maintenance.write",
+  "efactura.view",
+  "efactura.write",
+  "finance.view",
+  "finance.write",
+  "reports.view",
+  "notifications.manage",
 ] as const;
 export type Permission = (typeof permissions)[number];
 export type Actor = {

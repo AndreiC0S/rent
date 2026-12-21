@@ -25,9 +25,13 @@ export function getInflight<T>(path: string, method = "GET") {
 export function setInflight<T>(path: string, promise: Promise<T>, method = "GET") {
   const key = cacheKey(method, path);
   inflight.set(key, promise);
-  promise.finally(() => {
-    if (inflight.get(key) === promise) inflight.delete(key);
-  });
+  // `.finally()` creează o promisiune nouă: fără `.catch` o eroare ar apărea ca „Uncaught (in promise)”,
+  // deși apelantul o tratează pe promisiunea originală.
+  promise
+    .finally(() => {
+      if (inflight.get(key) === promise) inflight.delete(key);
+    })
+    .catch(() => {});
 }
 
 export function clearApiCache() {
@@ -46,7 +50,11 @@ export function invalidateApiCache(prefix: string) {
   }
 }
 
+/** POST-uri care doar calculează (fără efecte): nu golesc cache-ul. */
+const READ_ONLY_POSTS = ["/rent/quote"];
+
 export function invalidateAfterMutation(path: string) {
+  if (READ_ONLY_POSTS.includes(path)) return;
   if (path.startsWith("/client/")) invalidateApiCache("/client/");
   else if (path.startsWith("/rent/")) invalidateApiCache("/rent/");
   else if (path.startsWith("/docs/")) invalidateApiCache("/docs/");
@@ -58,5 +66,8 @@ export function invalidateAfterMutation(path: string) {
     clearApiCache();
   else if (path.startsWith("/auth/")) invalidateApiCache("/auth/");
   else if (path.startsWith("/users/")) invalidateApiCache("/users/");
+  else if (path.startsWith("/efactura/")) invalidateApiCache("/efactura/");
+  else if (path.startsWith("/finance/")) invalidateApiCache("/finance/");
+  else if (path.startsWith("/notify/")) invalidateApiCache("/notify/");
   else clearApiCache();
 }

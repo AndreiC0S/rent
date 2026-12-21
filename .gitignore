@@ -6,3 +6,6 @@ out/
 .env*.local
 *.tsbuildinfo
 Backend/data/
+
+# Servicii vechi arhivate (conțin .env și date)
+Backend/_archive/

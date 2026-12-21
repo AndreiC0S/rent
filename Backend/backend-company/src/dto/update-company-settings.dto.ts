@@ -1,4 +1,15 @@
-import { IsOptional, IsString, MaxLength } from "class-validator";
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from "class-validator";
+import { RESOURCE_KINDS } from "../domain";
 
 export class UpdateCompanySettingsDto {
   @IsOptional()
@@ -25,4 +36,16 @@ export class UpdateCompanySettingsDto {
   @IsString()
   @MaxLength(120)
   representative?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1, { message: "Alege cel puțin un tip de resursă." })
+  @ArrayMaxSize(RESOURCE_KINDS.length)
+  @ArrayUnique()
+  @IsIn(RESOURCE_KINDS, { each: true })
+  enabledKinds?: string[];
+
+  @IsOptional()
+  @IsBoolean()
+  efacturaEnabled?: boolean;
 }

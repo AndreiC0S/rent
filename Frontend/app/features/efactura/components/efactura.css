@@ -1,0 +1,55 @@
+.efactura-panel + .efactura-panel { margin-top: 1.25rem; }
+.efactura-panel h2 { display: flex; align-items: center; gap: .6rem; }
+
+.efactura-env { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; margin-bottom: .5rem; }
+.efactura-env-option {
+  display: grid; justify-items: start; gap: .15rem; padding: .75rem .9rem; text-align: left;
+  color: var(--ink-2); background: var(--surface); border: 1px solid var(--line-strong); box-shadow: none;
+}
+.efactura-env-option small { color: var(--muted); font-size: .76rem; font-weight: 400; }
+.efactura-env-option:hover:not(:disabled) { color: var(--ink); background: var(--hover); }
+.efactura-env-option.selected.env-test { color: var(--warning); background: var(--warning-light); border-color: #fcd34d; }
+.efactura-env-option.selected.env-prod { color: var(--success); background: var(--success-light); border-color: #86efac; }
+.efactura-env-option:disabled { opacity: 1; cursor: default; }
+
+.efactura-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .75rem; margin: 1rem 0; }
+.efactura-facts div { padding: .6rem .75rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--subtle); }
+.efactura-facts dt { color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; }
+.efactura-facts dd { margin: .15rem 0 0; font-size: .85rem; }
+
+.efactura-panel form { margin-top: 1rem; }
+.link-button { justify-self: start; margin-top: .3rem; padding: 0; min-height: 0; color: var(--link); background: none; border: 0; box-shadow: none; font-size: .78rem; font-weight: 400; text-align: left; }
+.link-button:hover:not(:disabled) { color: var(--link); background: none; text-decoration: underline; }
+
+.efactura-help { margin-top: 1.2rem; padding-top: 1rem; border-top: 1px solid var(--line); font-size: .86rem; }
+.efactura-help summary { cursor: pointer; font-weight: 600; }
+.efactura-help ol { display: grid; gap: .45rem; margin: .75rem 0; padding-left: 1.2rem; }
+
+.efactura-sync-result { margin-bottom: 1rem; padding: .7rem .9rem; border-radius: var(--radius-sm); background: var(--subtle); border: 1px solid var(--line); font-size: .85rem; }
+.efactura-sync-result details { margin-top: .4rem; color: var(--danger); }
+.efactura-sync-result ul { margin: .4rem 0 0; padding-left: 1.2rem; font-size: .8rem; }
+
+.efactura-filters { display: grid; grid-template-columns: minmax(0, 1fr) 15rem; gap: .65rem; margin-bottom: 1rem; }
+.efactura-table { display: grid; }
+.efactura-head, .efactura-row {
+  display: grid; align-items: center; gap: .9rem;
+  grid-template-columns: minmax(11rem, 1.2fr) minmax(12rem, 1.6fr) 7rem minmax(9rem, .9fr) 8rem;
+}
+.efactura-head { padding: .55rem .8rem; border-radius: var(--radius-sm); color: var(--muted); background: #f5f7fb; font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.efactura-row { padding: .8rem; border-bottom: 1px solid var(--line); font-size: .88rem; }
+.efactura-row:hover { background: #fafafa; }
+.efactura-row > span { min-width: 0; }
+.efactura-row strong { display: block; overflow: hidden; color: var(--ink); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.efactura-main small { display: block; margin-top: .1rem; overflow: hidden; color: var(--muted); font-size: .76rem; text-overflow: ellipsis; white-space: nowrap; }
+.efactura-date { color: var(--muted); font-size: .8rem; }
+.efactura-actions { display: flex; justify-content: flex-end; gap: .4rem; }
+.efactura-actions button { min-height: 2.1rem; padding: .3rem .7rem; font-size: .82rem; }
+.efactura-empty { display: grid; justify-items: center; gap: .5rem; padding: 2.5rem 1rem; text-align: center; color: var(--muted); }
+.efactura-empty strong { color: var(--ink); }
+
+@media (max-width: 760px) {
+  .efactura-env, .efactura-filters { grid-template-columns: 1fr; }
+  .efactura-head { display: none; }
+  .efactura-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .4rem 1rem; }
+  .efactura-row > span:first-child, .efactura-actions { grid-column: 1 / -1; }
+}

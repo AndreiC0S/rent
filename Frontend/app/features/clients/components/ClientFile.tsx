@@ -129,7 +129,7 @@ export function ClientFile({
                 #{b.id} · {statuses[b.status]}
               </small>
               <h3>
-                {b.make} {b.model} · {b.plate}
+                {[b.name || [b.make, b.model].filter(Boolean).join(" "), b.plate].filter(Boolean).join(" · ")}
               </h3>
               <p>
                 {b.start} — {b.finish}

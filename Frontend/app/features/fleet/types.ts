@@ -1,8 +1,10 @@
 export type VehicleFilterState = Record<
-  "body" | "fuel" | "transmission" | "drive" | "rateMax" | "state",
+  "kind" | "locationId" | "body" | "fuel" | "transmission" | "drive" | "rateMax" | "state",
   string
 >;
 export const emptyVehicleFilters: VehicleFilterState = {
+  kind: "",
+  locationId: "",
   body: "",
   fuel: "",
   transmission: "",

@@ -36,6 +36,26 @@ const icons: Record<Tab, ReactNode> = {
       <path d="M8.5 14h3M14.5 14h1M8.5 17h7" />
     </>
   ),
+  Calendar: (
+    <>
+      <rect x="3.5" y="5" width="17" height="15" rx="2" />
+      <path d="M3.5 10h17M8 3.5v3M16 3.5v3" />
+      <path d="M7 13.5h4M7 16.5h7M13 13.5h4" />
+    </>
+  ),
+  Încasări: (
+    <>
+      <rect x="3" y="6" width="18" height="12" rx="2" />
+      <circle cx="12" cy="12" r="2.5" />
+      <path d="M6.5 9.5v5M17.5 9.5v5" />
+    </>
+  ),
+  Rapoarte: (
+    <>
+      <path d="M4 20V4M4 20h16" />
+      <path d="M8 16v-4M12 16V8M16 16v-6" />
+    </>
+  ),
   Flotă: (
     <>
       <path d="M4 15.5h16" />
@@ -88,6 +108,12 @@ const icons: Record<Tab, ReactNode> = {
     <>
       <rect x="5" y="3.5" width="10" height="17" rx="1" />
       <path d="M15 20v-5h4.5v5M15 8.5h2M15 12h2M7.5 7h2M11 7h2M7.5 10.5h2M11 10.5h2M7.5 14h2M11 14h2" />
+    </>
+  ),
+  eFactura: (
+    <>
+      <path d="M6.5 3.5h8l4 4v13h-12z" />
+      <path d="M14.5 3.5v4h4M9.5 12h5M9.5 15.5h5M9.5 8.5h2" />
     </>
   ),
   Profil: (

@@ -8,21 +8,37 @@ import { BookingVehicleTab } from "./booking-detail/BookingVehicleTab";
 import { BookingClientTab } from "./booking-detail/BookingClientTab";
 import { BookingDamagesTab } from "./booking-detail/BookingDamagesTab";
 import { BookingDocumentsTab } from "./booking-detail/BookingDocumentsTab";
+import { BookingPayments } from "@/features/finance/components/BookingPayments";
 
 export type Stage = "pickup" | "return" | "settle" | "done" | "cancelled" | "no_show";
 export type HandoverForm = { km: string; fuel: string; notes: string; location: string };
 
-type ContractTab = "detalii" | "vehicul" | "client" | "avarii" | "document";
+type ContractTab = "detalii" | "plati" | "vehicul" | "client" | "avarii" | "document";
 
 const tabs: { id: ContractTab; label: string }[] = [
   { id: "detalii", label: "Detalii" },
-  { id: "vehicul", label: "Vehicul" },
+  { id: "plati", label: "Plăți" },
+  { id: "vehicul", label: "Resursă" },
   { id: "client", label: "Client" },
   { id: "avarii", label: "Avarii" },
   { id: "document", label: "Document" },
 ];
 
 const emptyForm = (): HandoverForm => ({ km: "", fuel: "100", notes: "", location: "" });
+
+/** Doar câmpurile relevante pentru tip: km și combustibil la vehicule, contor de ore la utilaje, nimic la apartamente. */
+function handoverPayload(kind: Booking["kind"], form: HandoverForm) {
+  const out: Record<string, unknown> = { notes: form.notes, location: form.location };
+  if (kind !== "apartment" && form.km !== "") out.km = Number(form.km);
+  if (kind === "vehicle" && form.fuel !== "") out.fuel = Number(form.fuel);
+  return out;
+}
+
+const actionLabels: Record<string, { pickup: string; picked: string; returned: string }> = {
+  vehicle: { pickup: "Predă vehiculul clientului", picked: "Predarea vehiculului a fost confirmată.", returned: "Returnarea vehiculului a fost înregistrată." },
+  apartment: { pickup: "Confirmă check-in", picked: "Check-in confirmat.", returned: "Check-out înregistrat." },
+  equipment: { pickup: "Predă utilajul clientului", picked: "Predarea utilajului a fost confirmată.", returned: "Returnarea utilajului a fost înregistrată." },
+};
 
 export function BookingContractDetail({
   booking,
@@ -49,7 +65,9 @@ export function BookingContractDetail({
   const [returnDamagePoints, setReturnDamagePoints] = useState<DamagePoint[]>([]);
 
   const car = cars.find((c) => c.id === booking.vehicle);
-  const carMileage = car?.details?.mileage;
+  const kind = booking.kind ?? "vehicle";
+  const labels = actionLabels[kind] ?? actionLabels.vehicle;
+  const carMileage = kind === "equipment" ? car?.attributes?.hoursMeter : car?.details?.mileage;
 
   useEffect(() => {
     setTab("detalii");
@@ -77,7 +95,10 @@ export function BookingContractDetail({
             : booking.status === "active"
               ? "return"
               : "pickup";
-  const pickupDue = booking.status === "confirmed" && booking.start <= day() && day() < booking.finish;
+  const pickupDue =
+    booking.status === "confirmed" &&
+    booking.start <= day() &&
+    localDateTime() < (booking.endAt || `${booking.finish}T${booking.returnTime ?? "09:00"}`);
   const canManage = can("bookings.manage");
 
   function confirmPickup() {
@@ -85,9 +106,9 @@ export function BookingContractDetail({
       () =>
         updateBooking(booking.id, {
           status: "active",
-          pickupDetails: { ...pickupForm, effectiveAt, damagePoints: pickupDamagePoints },
+          pickupDetails: { ...handoverPayload(kind, pickupForm), effectiveAt, damagePoints: pickupDamagePoints },
         }),
-      "Predarea vehiculului a fost confirmată.",
+      labels.picked,
     );
   }
 
@@ -96,9 +117,9 @@ export function BookingContractDetail({
       () =>
         updateBooking(booking.id, {
           status: "returned",
-          returnDetails: { ...returnForm, effectiveAt, damagePoints: returnDamagePoints },
+          returnDetails: { ...handoverPayload(kind, returnForm), effectiveAt, damagePoints: returnDamagePoints },
         }),
-      "Returnarea vehiculului a fost înregistrată.",
+      labels.returned,
     );
   }
 
@@ -113,7 +134,7 @@ export function BookingContractDetail({
     !canManage
       ? null
       : stage === "pickup"
-        ? { label: "Predă mașina clientului", onClick: confirmPickup, disabled: !pickupDue }
+        ? { label: labels.pickup, onClick: confirmPickup, disabled: !pickupDue }
         : stage === "return"
           ? { label: "Confirmă returnarea", onClick: confirmReturn }
           : stage === "settle"
@@ -124,7 +145,7 @@ export function BookingContractDetail({
     <section className="panel vehicle-detail-panel booking-detail-panel">
       <BookingDetailHeader booking={booking} busy={busy} primaryAction={primaryAction} onBack={onBack} />
       <nav className="booking-tabs vehicle-detail-tabs" aria-label="Secțiuni contract">
-        {tabs.map((t) => (
+        {tabs.filter((t) => t.id !== "plati" || can("finance.view")).map((t) => (
           <button key={t.id} className={tab === t.id ? "active" : ""} onClick={() => setTab(t.id)}>
             {t.label}
           </button>
@@ -144,6 +165,7 @@ export function BookingContractDetail({
           onEffectiveAtChange={setEffectiveAt}
         />
       )}
+      {tab === "plati" && can("finance.view") && <BookingPayments bookingId={booking.id} canWrite={can("finance.write")} />}
       {tab === "vehicul" && <BookingVehicleTab booking={booking} car={car} />}
       {tab === "client" && <BookingClientTab booking={booking} users={users} />}
       {tab === "avarii" && (

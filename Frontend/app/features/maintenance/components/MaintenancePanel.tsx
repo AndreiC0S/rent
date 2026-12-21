@@ -18,8 +18,9 @@ import {
   type MaintenanceRecord,
 } from "../types";
 
-function vehicleLabel(v: { make?: string; model?: string; plate?: string }) {
-  return [v.make, v.model, v.plate].filter(Boolean).join(" · ") || "—";
+function vehicleLabel(v: { name?: string | null; make?: string | null; model?: string | null; plate?: string | null }) {
+  const name = v.name || [v.make, v.model].filter(Boolean).join(" ");
+  return [name, v.plate].filter(Boolean).join(" · ") || "—";
 }
 
 export function MaintenancePanel({

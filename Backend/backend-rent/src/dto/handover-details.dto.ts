@@ -13,16 +13,22 @@ import {
 } from "class-validator";
 import { DamagePointDto } from "./damage-point.dto";
 
+/**
+ * Datele de la predare / returnare. `km` și `fuel` sunt obligatorii doar la vehicule.
+ * La utilaje `km` înseamnă contorul de ore; la apartamente ambele lipsesc.
+ */
 export class HandoverDetailsDto {
+  @IsOptional()
   @IsInt()
   @Min(0)
-  @Max(5000000)
-  km!: number;
+  @Max(10000000)
+  km?: number;
 
+  @IsOptional()
   @IsInt()
   @Min(0)
   @Max(100)
-  fuel!: number;
+  fuel?: number;
 
   @IsOptional()
   @IsString()

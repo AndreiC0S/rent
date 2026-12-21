@@ -1,8 +1,9 @@
 import { useState } from "react";
-import type { Booking, Car, Page } from "@/shared/api";
+import { kindLabels, kindPlural, type Booking, type Car, type Page } from "@/shared/api";
 import type { VehicleFilterState } from "../types";
 import { FleetToolbar } from "./FleetToolbar";
 import { VehicleTable } from "./VehicleTable";
+import { useCompanyFeatures } from "@/features/company/features";
 
 const PAGE_SIZE_OPTIONS = [10, 15, 30];
 
@@ -45,6 +46,7 @@ export function FleetPanel({
   onAdd?: () => void;
   onMarkReady: (car: Car) => void;
 }) {
+  const companyFeatures = useCompanyFeatures();
   const [checkedIds, setCheckedIds] = useState<Set<number>>(new Set());
 
   function toggleChecked(id: number) {
@@ -66,14 +68,30 @@ export function FleetPanel({
     <section className="panel fleet-table-pane">
       <div className="client-tools">
         <div>
-          <h2>Vehicule înregistrate</h2>
+          <h2>{fleetFilters.kind ? kindPlural[fleetFilters.kind] : companyFeatures.multiKind ? "Resurse" : kindPlural[companyFeatures.enabledKinds[0]]}</h2>
           <p>
-            {carResult.total} {carResult.total === 1 ? "vehicul" : "vehicule"} în flotă
+            {carResult.total} {carResult.total === 1 ? "resursă" : "resurse"}
             {checkedIds.size > 0 ? ` · ${checkedIds.size} selectate` : ""}
           </p>
         </div>
-        {onAdd && canWrite && <button onClick={onAdd}>+ Adaugă vehicul</button>}
+        {onAdd && canWrite && (
+          <button onClick={onAdd}>
+            + Adaugă {fleetFilters.kind ? kindLabels[fleetFilters.kind].toLowerCase() : companyFeatures.multiKind ? "resursă" : kindLabels[companyFeatures.enabledKinds[0]].toLowerCase()}
+          </button>
+        )}
       </div>
+      {companyFeatures.multiKind && <nav className="booking-tabs" aria-label="Tip resursă">
+        {[["", "Toate"], ...companyFeatures.kindOptions].map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            className={fleetFilters.kind === value ? "active" : ""}
+            onClick={() => onFilters({ ...fleetFilters, kind: value, body: "", fuel: "", transmission: "", drive: "" })}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>}
       <FleetToolbar
         carQuery={carQuery}
         fleetFilters={fleetFilters}
@@ -95,7 +113,7 @@ export function FleetPanel({
       />
       {!cars.length && (
         <div className="empty-state">
-          <p>Nu am găsit niciun vehicul.</p>
+          <p>Nu am găsit nicio resursă.</p>
         </div>
       )}
       <div className="pager">

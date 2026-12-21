@@ -1,4 +1,4 @@
-import type { Car } from "@/shared/api";
+import { kindLabels, type Car } from "@/shared/api";
 import { Plate } from "../Plate";
 import { vehicleImageUrl } from "../../api";
 
@@ -25,15 +25,21 @@ export function VehicleDetailHeader({
         ← Înapoi
       </button>
       {car.images[0] ? (
-        <img src={vehicleImageUrl(car.images[0])} alt={`${car.make} ${car.model}`} />
+        <img src={vehicleImageUrl(car.images[0])} alt={car.name} />
       ) : (
         <span className="vehicle-detail-photo-empty" aria-hidden="true" />
       )}
       <div className="vehicle-detail-title">
-        <h2>{car.make} {car.model} <Plate value={car.plate} /></h2>
-        {(car.details?.trim || car.details?.body || car.details?.year) && (
-          <p>{[car.details?.trim, car.details?.body, car.details?.year].filter(Boolean).join(" · ")}</p>
-        )}
+        <h2>
+          {car.name} {car.plate ? <Plate value={car.plate} /> : <span className={`kind-badge kind-${car.kind}`}>{kindLabels[car.kind]}</span>}
+        </h2>
+        {car.kind === "vehicle"
+          ? (car.details?.trim || car.details?.body || car.details?.year) && (
+              <p>{[car.details?.trim, car.details?.body, car.details?.year].filter(Boolean).join(" · ")}</p>
+            )
+          : (car.locationName || car.attributes?.address) && (
+              <p>{[car.locationName, car.attributes?.address].filter(Boolean).join(" · ")}</p>
+            )}
       </div>
       <span className="vehicle-detail-status">
         <span className={`status ${statusClass}`}>{statusLabel}</span>

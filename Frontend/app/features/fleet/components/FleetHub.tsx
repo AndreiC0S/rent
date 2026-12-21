@@ -7,20 +7,24 @@ import {
 } from "@/features/documents/components/DocumentsPanel";
 import type { VehicleFilterState } from "../types";
 import { FleetPanel } from "./FleetPanel";
+import { LocationsPanel } from "./LocationsPanel";
+import { PricingPanel } from "./PricingPanel";
 import { VehicleDetail } from "./VehicleDetail";
 import { VehicleForm } from "./VehicleForm";
 
-export type FleetView = "vehicule" | "documente";
+export type FleetView = "vehicule" | "tarife" | "locatii" | "documente";
 
 const views: { id: FleetView; label: string }[] = [
-  { id: "vehicule", label: "Vehicule" },
+  { id: "vehicule", label: "Resurse" },
+  { id: "tarife", label: "Tarife" },
+  { id: "locatii", label: "Locații" },
   { id: "documente", label: "Documente" },
 ];
 
 function readFleetView(): FleetView {
   if (typeof window === "undefined") return "vehicule";
   const value = new URLSearchParams(window.location.search).get("view");
-  return value === "documente" ? "documente" : "vehicule";
+  return value === "documente" || value === "locatii" || value === "tarife" ? value : "vehicule";
 }
 
 export function writeFleetView(view: FleetView) {
@@ -124,7 +128,7 @@ export function FleetHub({
   return (
     <>
       <div className="module-toolbar fleet-toolbar">
-        <nav className="booking-tabs fleet-tabs" aria-label="Secțiuni flotă">
+        <nav className="booking-tabs fleet-tabs" aria-label="Secțiuni resurse">
           {views.map((item) => (
             <button
               key={item.id}
@@ -182,6 +186,8 @@ export function FleetHub({
             onMarkReady={onMarkReady}
           />
         ))}
+      {view === "tarife" && <PricingPanel canWrite={canFleetWrite} resources={allCars} />}
+      {view === "locatii" && <LocationsPanel canWrite={canFleetWrite} />}
       {view === "documente" && <DocumentsPanel deadlines={deadlines} />}
     </>
   );

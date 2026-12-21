@@ -1,5 +1,7 @@
-import { Type } from "class-transformer";
+import { Transform, Type } from "class-transformer";
 import {
+  IsBoolean,
+  IsIn,
   IsInt,
   IsNumber,
   IsOptional,
@@ -8,6 +10,7 @@ import {
   MaxLength,
   Min,
 } from "class-validator";
+import { KINDS } from "../kinds";
 
 export class ListVehiclesQueryDto {
   @IsOptional()
@@ -27,6 +30,23 @@ export class ListVehiclesQueryDto {
   @IsString()
   @MaxLength(120)
   q?: string;
+
+  /** Filtrează după tip. La /rent/cars implicit „vehicle”. */
+  @IsOptional()
+  @IsIn(KINDS)
+  kind?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  locationId?: number;
+
+  /** Implicit se listează doar resursele active. */
+  @IsOptional()
+  @Transform(({ obj, key }) => obj[key] === true || obj[key] === "true" || obj[key] === "1")
+  @IsBoolean()
+  includeInactive?: boolean;
 
   @IsOptional()
   @IsString()

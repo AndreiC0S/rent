@@ -14,6 +14,12 @@ export class Company {
     return this.company.get();
   }
 
+  /** Fără permisiune specială: meniul și formularele se adaptează după ce folosește firma. */
+  @Get("features")
+  features() {
+    return this.company.features();
+  }
+
   @Put()
   update(@Req() req: Request, @Body() body: UpdateCompanySettingsDto) {
     requirePermission(req, "company.write");

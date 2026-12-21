@@ -5,6 +5,10 @@ import {
   nextDay,
   money,
   statuses,
+  kindLabels,
+  rateText,
+  unitLabels,
+  unitPlural,
   type Actor,
   type Booking,
   type Car,
@@ -26,6 +30,8 @@ import {
 import { saveClient, companyLookup } from "@/features/clients/api";
 import { BookingOrigin } from "@/features/dashboard/components/BookingOrigin";
 import { BookingContractDetail } from "./BookingContractDetail";
+import { BookingQuote, emptySelection, selectedExtras, type QuoteSelection } from "./BookingQuote";
+import { useCompanyFeatures } from "@/features/company/features";
 
 type Props = {
   /** When false the panel renders nothing but keeps its state and data loading alive. */
@@ -50,6 +56,8 @@ type Props = {
   setClientQuery: (query: string) => void;
   setClientPage: (page: number) => void;
   presetVehicleId: number | null;
+  /** Deschide direct fișa unei rezervări (ex. din Încasări). `n` schimbat forțează redeschiderea. */
+  presetBooking?: { id: number; n: number } | null;
 };
 
 export function BookingsPanel({
@@ -70,6 +78,7 @@ export function BookingsPanel({
   setClientQuery,
   setClientPage,
   presetVehicleId,
+  presetBooking,
 }: Props) {
   const [clientChoice, setClientChoice] = useState(""),
     [clientModal, setClientModal] = useState(false),
@@ -94,15 +103,27 @@ export function BookingsPanel({
     [pickupTime, setPickupTime] = useState("09:00"),
     [returnTime, setReturnTime] = useState("09:00"),
     [chosen, choose] = useState(0),
+    [selection, setSelection] = useState<QuoteSelection>(emptySelection),
     [loaded, setLoaded] = useState("");
+  const companyFeatures = useCompanyFeatures();
+  const onlyKind = companyFeatures.multiKind ? null : companyFeatures.enabledKinds[0];
+  const searchKind = availabilityFilters.kind || onlyKind || "";
+  // Firmă doar cu apartamente: orele implicite sunt check-in 14:00 / check-out 11:00.
+  useEffect(() => {
+    if (onlyKind === "apartment") {
+      setPickupTime("14:00");
+      setReturnTime("11:00");
+    }
+  }, [onlyKind]);
   const clients = clientResult.items, avail = availableResult.items;
   const hasAvailabilityFilters = Object.values(availabilityFilters).some(Boolean);
-  const range = from + "/" + to + "/" + reload;
+  const validWindow = !!from && from >= day() && `${to} ${returnTime}` > `${from} ${pickupTime}`;
+  const range = `${from} ${pickupTime}/${to} ${returnTime}/${reload}`;
   useEffect(() => {
     let live = true;
     choose(0);
-    if (can("bookings.create") && from && to > from && from >= day())
-      listAvailableCars(from, to, vehicleQuery, availabilityFilters, vehiclePage)
+    if (can("bookings.create") && validWindow)
+      listAvailableCars(from, to, vehicleQuery, availabilityFilters, vehiclePage, { fromTime: pickupTime, toTime: returnTime })
         .then((c) => {
           if (live) {
             setAvailableResult(c);
@@ -115,7 +136,7 @@ export function BookingsPanel({
     return () => {
       live = false;
     };
-  }, [from, to, range, vehicleQuery, vehiclePage, availabilityFilters]);
+  }, [range, vehicleQuery, vehiclePage, availabilityFilters]);
   // Runs after the effect above (which resets `chosen` to 0 on its own triggers), so a
   // preselected vehicle from the Fleet page always wins over that reset.
   useEffect(() => {
@@ -123,6 +144,11 @@ export function BookingsPanel({
     setNewBookingOpen(true);
     choose(presetVehicleId);
   }, [presetVehicleId]);
+  useEffect(() => {
+    if (!presetBooking) return;
+    setSelectedBookingId(presetBooking.id);
+    setPage("detail");
+  }, [presetBooking]);
   function openDetail(b: Booking) {
     setSelectedBookingId(b.id);
     setPage("detail");
@@ -182,9 +208,10 @@ export function BookingsPanel({
     }
   }
   const selected = avail.find((c) => c.id === chosen);
+  useEffect(() => setSelection(emptySelection()), [chosen]);
   const matchesFilters=(b:Booking)=>{
     const needle=bookingSearch.trim().toLocaleLowerCase("ro");
-    return (!needle||`${b.customer} ${b.make} ${b.model} ${b.plate}`.toLocaleLowerCase("ro").includes(needle))&&
+    return (!needle||`${b.customer} ${b.label} ${b.make??""} ${b.model??""}`.toLocaleLowerCase("ro").includes(needle))&&
       (!bookingFrom||b.finish>=bookingFrom)&&(!bookingTo||b.start<=bookingTo);
   };
   const confirmedBookings=bookings.filter(b=>b.status==="confirmed").sort((a,b)=>`${a.start}${a.pickupTime||""}`.localeCompare(`${b.start}${b.pickupTime||""}`));
@@ -196,13 +223,14 @@ export function BookingsPanel({
   const renderBooking=(b:Booking)=>(
     <article key={b.id} className={(b.status==="confirmed"&&b.start===day())||(b.status==="active"&&b.finish===day())?"today-operation":""}>
       <div>
-        <small>#{b.id} · {b.plate}</small>
-        <h3>{b.make} {b.model}</h3>
-        <p>{b.start} — {b.finish} · {b.customer}</p>
+        <small>#{b.id} · {b.plate || kindLabels[b.kind]}</small>
+        <h3>{b.name || `${b.make} ${b.model}`}</h3>
+        <p>{(b.startAt||b.start).replace("T"," ")} — {(b.endAt||b.finish).replace("T"," ")} · {b.customer}</p>
         {can("bookings.manage") && <BookingOrigin booking={b} users={users}/>}
       </div>
       <div>
-        <strong>{money(b.amount)}</strong>
+        <strong>{money(b.amount, b.currency)}</strong>
+        {b.units ? <small>{b.units} {b.units === 1 ? unitLabels[b.rateUnit] : unitPlural[b.rateUnit]}</small> : null}
         <p>{statuses[b.status]}</p>
         <div className="actions">
           {b.status==="confirmed" && (
@@ -218,7 +246,7 @@ export function BookingsPanel({
   );
   const bookingFiltersUi=(
     <div className="booking-filters">
-      <label>Caută<input type="search" value={bookingSearch} onChange={event=>setBookingSearch(event.target.value)} placeholder="Client, vehicul sau număr"/></label>
+      <label>Caută<input type="search" value={bookingSearch} onChange={event=>setBookingSearch(event.target.value)} placeholder="Client, resursă sau număr"/></label>
       <label>De la<input type="date" value={bookingFrom} onChange={event=>setBookingFrom(event.target.value)}/></label>
       <label>Până la<input type="date" value={bookingTo} onChange={event=>setBookingTo(event.target.value)}/></label>
     </div>
@@ -246,11 +274,34 @@ export function BookingsPanel({
                 <button className={bookingView==="finalized"?"active":""} onClick={()=>setBookingView("finalized")}>Finalizate <b>{finalizedBookings.length}</b></button>
               </nav>
               {bookingView==="reservations"&&<>
-              <section className="panel module-toolbar"><div><h2>Rezervări</h2><p>Administrează programările și disponibilitatea flotei.</p></div>
+              <section className="panel module-toolbar"><div><h2>Rezervări</h2><p>Programări și disponibilitate pentru vehicule, apartamente și utilaje.</p></div>
                 <button onClick={()=>setNewBookingOpen(open=>!open)}>{newBookingOpen?"Închide formularul":"+ Rezervare nouă"}</button></section>
               {newBookingOpen&&<section className="panel">
                 <h2>Rezervare nouă</h2>
                 <div className="grid">
+                  {companyFeatures.multiKind && <label>
+                    Tip resursă
+                    <select
+                      value={availabilityFilters.kind}
+                      onChange={(e) => {
+                        const kind = e.target.value;
+                        setAvailabilityFilters({ ...emptyVehicleFilters, kind });
+                        setVehiclePage(1);
+                        if (kind === "apartment") {
+                          setPickupTime("14:00");
+                          setReturnTime("11:00");
+                        } else {
+                          setPickupTime("09:00");
+                          setReturnTime("09:00");
+                        }
+                      }}
+                    >
+                      <option value="">Toate</option>
+                      {companyFeatures.kindOptions.map(([value, label]) => (
+                        <option key={value} value={value}>{label}</option>
+                      ))}
+                    </select>
+                  </label>}
                   <label>
                     Data preluării
                     <input
@@ -260,7 +311,7 @@ export function BookingsPanel({
                       onChange={(e) => {
                         const v = e.target.value;
                         setFrom(v);
-                        if (v && to <= v) setTo(nextDay(v));
+                        if (v && to < v) setTo(nextDay(v));
                       }}
                     />
                   </label>
@@ -268,7 +319,7 @@ export function BookingsPanel({
                     Data returnării
                     <input
                       type="date"
-                      min={from ? nextDay(from) : day()}
+                      min={from || day()}
                       value={to}
                       onChange={(e) => setTo(e.target.value)}
                     />
@@ -276,7 +327,7 @@ export function BookingsPanel({
                   <label>Ora preluării<input type="time" value={pickupTime} onChange={event=>setPickupTime(event.target.value)} required/></label>
                   <label>Ora returnării<input type="time" value={returnTime} onChange={event=>setReturnTime(event.target.value)} required/></label>
                 </div>
-                <VehicleFiltersPanel value={availabilityFilters} onChange={value=>{setAvailabilityFilters(value);setVehiclePage(1)}}/>
+                {searchKind==="vehicle"&&<VehicleFiltersPanel value={availabilityFilters} onChange={value=>{setAvailabilityFilters(value);setVehiclePage(1)}}/>}
                 {loaded === range ? (
                   <>
                     {avail.length || vehicleQuery || hasAvailabilityFilters ? (
@@ -293,16 +344,19 @@ export function BookingsPanel({
                                 vehicle: chosen,
                                 customer: clientChoice==="new"?newClient:undefined,
                                 clientId: clientChoice === "new" ? undefined : clientChoice,
+                                extras: selectedExtras(selection),
+                                discount: can("bookings.manage") && selection.discount ? Number(selection.discount) : undefined,
+                                notes: selection.notes.trim() || undefined,
                               }),
                             "Rezervarea a fost confirmată.",
-                            ()=>{setClientChoice("");setClientQuery("");setNewBookingOpen(false);setNewClient(emptyReservationClient())},
+                            ()=>{setClientChoice("");setClientQuery("");setNewBookingOpen(false);setNewClient(emptyReservationClient());setSelection(emptySelection())},
                           );
                         }}
                       >
                         <div className="grid">
-                          <SearchSelect label={`Mașini disponibile (${availableResult.total})`} placeholder="Selectează mașina"
-                            searchPlaceholder="Marcă, model sau număr" value={chosen?String(chosen):""} query={vehicleQuery}
-                            options={avail.map(c=>({value:String(c.id),label:`${c.make} ${c.model} · ${c.plate} · ${money(c.rate)}/zi${c.state==="inspection"?" · ⚠ Necesită verificare":""}${c.docsExpiringWarning?.length?` · ⚠ ${c.docsExpiringWarning.map(k=>k.toUpperCase()).join(", ")} expiră în perioadă`:""}`}))}
+                          <SearchSelect label={`Disponibile (${availableResult.total})`} placeholder="Selectează resursa"
+                            searchPlaceholder="Denumire, marcă, număr sau adresă" value={chosen?String(chosen):""} query={vehicleQuery}
+                            options={avail.map(c=>({value:String(c.id),label:`${c.label} · ${rateText(c.rate,c.currency,c.rateUnit,unitLabels)}${c.estimate?` · ${c.estimate.units} ${c.estimate.units===1?unitLabels[c.estimate.unit]:unitPlural[c.estimate.unit]} = ${money(c.estimate.total,c.estimate.currency)}`:""}${c.state==="inspection"?" · ⚠ Necesită verificare":""}${c.docsExpiringWarning?.length?` · ⚠ ${c.docsExpiringWarning.map(k=>k.toUpperCase()).join(", ")} expiră în perioadă`:""}`}))}
                             total={availableResult.total} page={availableResult.page} pages={availableResult.pages}
                             onChange={value=>choose(Number(value))} onQuery={value=>{setVehicleQuery(value);setVehiclePage(1)}} onPage={setVehiclePage}/>
                           {can("clients.view") && (
@@ -343,29 +397,32 @@ export function BookingsPanel({
                             </>
                           )}
                         </div>
+                        {selected && (
+                          <BookingQuote
+                            resource={selected}
+                            from={from}
+                            to={to}
+                            pickupTime={pickupTime}
+                            returnTime={returnTime}
+                            canDiscount={can("bookings.manage")}
+                            value={selection}
+                            onChange={setSelection}
+                          />
+                        )}
                         <div className="actions">
                           <button disabled={!selected || (can("clients.view")&&!clientChoice) || busy}>
                             Confirmă rezervarea
                           </button>
-                          {selected && (
-                            <strong>
-                              Total{" "}
-                              {money(
-                                ((Date.parse(to) - Date.parse(from)) /
-                                  86400000) *
-                                  selected.rate,
-                              )}
-                            </strong>
-                          )}
+
                         </div>
                       </form>
                     ) : (
-                      <p>Nicio mașină disponibilă pentru acest interval.</p>
+                      <p>Nicio resursă disponibilă pentru acest interval.</p>
                     )}
                   </>
                 ) : (
                   <p>
-                    {to > from && from >= day()
+                    {validWindow
                       ? "Se verifică disponibilitatea…"
                       : "Verifică intervalul ales."}
                   </p>
@@ -385,7 +442,7 @@ export function BookingsPanel({
               {bookingView==="active"&&<section className="panel">
                 <div className="panel-title"><div>
                   <h2>Contracte active</h2>
-                  <p>Vehicule aflate în prezent la clienți. Deschide contractul pentru a face returnarea.</p>
+                  <p>Resurse aflate în prezent la clienți. Deschide contractul pentru a face returnarea.</p>
                 </div></div>
                 {bookingFiltersUi}
                 {visibleActive.length ? visibleActive.map(renderBooking) : (

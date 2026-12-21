@@ -14,6 +14,7 @@ import { Car } from "./car.entity";
 @Entity("bookings")
 @Index("booking_period", ["vehicleId", "start", "finish", "status"])
 @Index("owner", ["owner"])
+@Index("booking_moment", ["vehicleId", "startAt", "endAt", "status"])
 export class Booking {
   @PrimaryGeneratedColumn({ unsigned: true })
   id!: number;
@@ -51,8 +52,45 @@ export class Booking {
   })
   returnTime!: string;
 
+  /** Începutul și sfârșitul exact (ora locală București). `start`/`finish` rămân data calendaristică, pentru celelalte servicii. */
+  @Column({ name: "start_at", type: "datetime", nullable: true })
+  startAt!: string | null;
+
+  @Column({ name: "end_at", type: "datetime", nullable: true })
+  endAt!: string | null;
+
+  /** Totalul în subunități ale valutei rezervării. */
   @Column({ type: "bigint", unsigned: true })
   total!: string;
+
+  @Column({ type: "char", length: 3, default: "RON" })
+  currency!: string;
+
+  @Column({ name: "rate_unit", type: "varchar", length: 8, default: "day" })
+  rateUnit!: string;
+
+  @Column({ type: "int", unsigned: true, default: 1 })
+  units!: number;
+
+  /** Defalcarea prețului (subunități). `total` rămâne suma de plată, cu TVA. */
+  @Column({ name: "rent_total", type: "bigint", unsigned: true, nullable: true })
+  rentTotal!: string | null;
+
+  @Column({ name: "extras_total", type: "bigint", unsigned: true, default: 0 })
+  extrasTotal!: string;
+
+  @Column({ name: "discount_total", type: "bigint", unsigned: true, default: 0 })
+  discountTotal!: string;
+
+  @Column({ name: "vat_total", type: "bigint", unsigned: true, default: 0 })
+  vatTotal!: string;
+
+  /** Liniile ofertei (JSON), pentru contract și facturare. */
+  @Column({ name: "price_lines", type: "text", nullable: true })
+  priceLines!: string | null;
+
+  @Column({ type: "varchar", length: 1000, nullable: true })
+  notes!: string | null;
 
   @Column({ type: "varchar", length: 16, default: "confirmed" })
   status!: string;

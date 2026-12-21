@@ -28,6 +28,9 @@ import { deleteStored, readStored, saveBuffer } from "./storage";
 
 const MAX_DOCX = 8 * 1024 * 1024;
 
+const KIND_LABELS: Record<string, string> = { vehicle: "Vehicul", apartment: "Apartament", equipment: "Utilaj" };
+const UNIT_LABELS: Record<string, string> = { hour: "oră", day: "zi", night: "noapte", week: "săptămână", month: "lună" };
+
 function isoDay(value: unknown) {
   if (value instanceof Date)
     return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Bucharest" }).format(value);
@@ -330,7 +333,9 @@ export class DocumentsService {
 
     if (bookingId) {
       const rows = await this.dataSource.query(
-        `SELECT b.id,b.vehicle,b.customer,b.start,b.finish,b.total,b.status,
+        `SELECT b.id,b.vehicle,b.customer,b.start,b.finish,b.total,b.status,b.currency,b.units,b.rate_unit AS rateUnit,b.rent_total AS rentTotal,b.extras_total AS extrasTotal,
+          b.discount_total AS discountTotal,b.vat_total AS vatTotal,
+          (SELECT GROUP_CONCAT(CONCAT(e.name,' ×',e.qty) SEPARATOR ', ') FROM booking_extras e WHERE e.booking_id=b.id) AS extrasList,
           TIME_FORMAT(b.pickup_time,'%H:%i') AS pickupTime,
           TIME_FORMAT(b.return_time,'%H:%i') AS returnTime,
           r.client_id AS clientId,
@@ -360,6 +365,14 @@ export class DocumentsService {
       set("reservation.endTime", booking.returnTime);
       set("reservation.days", days);
       set("reservation.price", money(booking.total));
+      set("reservation.units", booking.units);
+      set("reservation.unit", UNIT_LABELS[booking.rateUnit as string] ?? booking.rateUnit);
+      set("reservation.currency", booking.currency);
+      set("reservation.rentPrice", booking.rentTotal != null ? money(booking.rentTotal) : null);
+      set("reservation.extras", booking.extrasList);
+      set("reservation.extrasPrice", Number(booking.extrasTotal) ? money(booking.extrasTotal) : null);
+      set("reservation.discount", Number(booking.discountTotal) ? money(booking.discountTotal) : null);
+      set("reservation.vat", Number(booking.vatTotal) ? money(booking.vatTotal) : null);
       set("contract.price", money(booking.total));
       set("contract.totalPrice", money(booking.total));
       set("contract.dailyRate", (Number(booking.total) / 100 / days).toFixed(2));
@@ -375,14 +388,22 @@ export class DocumentsService {
 
     if (vehicleId) {
       const cars = await this.dataSource.query(
-        `SELECT c.make,c.model,c.plate,c.rate,p.vin,p.year,p.fuel,p.color,p.mileage,
+        `SELECT c.kind,c.name,c.attributes,c.make,c.model,c.plate,c.rate,p.vin,p.year,p.fuel,p.color,p.mileage,
           p.transmission,p.seats
          FROM cars c LEFT JOIN car_profiles p ON p.vehicle=c.id
          WHERE c.id=? LIMIT 1`,
         [vehicleId],
       );
       const car = cars[0];
-      if (!car) throw new NotFoundException("Vehicul inexistent.");
+      if (!car) throw new NotFoundException("Resursă inexistentă.");
+      let attrs: Record<string, unknown> = {};
+      try {
+        attrs = car.attributes ? JSON.parse(car.attributes) : {};
+      } catch {}
+      set("resource.name", car.name || [car.make, car.model].filter(Boolean).join(" "));
+      set("resource.type", KIND_LABELS[car.kind as string] ?? car.kind);
+      set("resource.address", attrs.address as string | undefined);
+      set("resource.serialNumber", attrs.serialNumber as string | undefined);
       set("vehicle.brand", car.make);
       set("vehicle.model", car.model);
       set("vehicle.plate", car.plate);

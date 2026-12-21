@@ -9,6 +9,9 @@ import { BookingRecord } from "./entities/booking-record.entity";
 import { Booking } from "./entities/booking.entity";
 import { CarProfile } from "./entities/car-profile.entity";
 import { Car } from "./entities/car.entity";
+import { Location } from "./entities/location.entity";
+import { BookingExtra, DurationDiscount, PriceRule, RentalExtra } from "./entities/pricing.entity";
+import { PricingService } from "./pricing.service";
 import { VehicleBlock } from "./entities/vehicle-block.entity";
 import { RentService } from "./rent.service";
 import { Health, internalKey } from "./server";
@@ -24,6 +27,11 @@ const rentEntities = [
   BookingRecord,
   BookingHandover,
   VehicleBlock,
+  Location,
+  PriceRule,
+  DurationDiscount,
+  RentalExtra,
+  BookingExtra,
 ];
 
 @Module({
@@ -46,7 +54,7 @@ const rentEntities = [
     TypeOrmModule.forFeature(rentEntities),
   ],
   controllers: [Health, Rent],
-  providers: [RentService],
+  providers: [RentService, PricingService],
 })
 class RentModule {}
 

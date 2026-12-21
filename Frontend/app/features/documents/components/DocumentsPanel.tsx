@@ -12,13 +12,11 @@ export function DocumentsPanel({ deadlines }: { deadlines: Deadline[] }) {
   return (
     <section className="panel">
       <h2>Documente</h2>
-      <p>Documentele vehiculelor care expiră în următoarele {DEADLINE_WARNING_DAYS} de zile sau care au expirat deja.</p>
+      <p>Documentele resurselor care expiră în următoarele {DEADLINE_WARNING_DAYS} de zile sau care au expirat deja.</p>
       {upcoming.map(({ c, label, d, days }) => (
         <article key={c.id + label}>
           <div>
-            <small>
-              {c.plate} · {c.make} {c.model}
-            </small>
+            <small>{c.label}</small>
             <h3>{label}</h3>
           </div>
           <div>

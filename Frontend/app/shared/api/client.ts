@@ -50,7 +50,7 @@ export async function api<T>(
       throw new Error(
         message ||
           (r.status === 404
-            ? "Ruta nu există pe server. Repornește API Gateway și serviciul de documente."
+            ? "Ruta nu există pe server. Repornește backend-ul (API Gateway și serviciile)."
             : r.status === 413
               ? "Documentul este prea mare."
               : `Serviciul nu răspunde (HTTP ${r.status}). Încearcă din nou.`),

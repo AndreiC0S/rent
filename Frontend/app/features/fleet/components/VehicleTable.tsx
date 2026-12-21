@@ -1,28 +1,53 @@
 import { useMemo, useState } from "react";
-import { money, type Booking, type Car } from "@/shared/api";
+import { kindLabels, rateText, unitLabels, type Booking, type Car } from "@/shared/api";
 import { vehicleImageUrl } from "../api";
 import { Plate } from "./Plate";
 import { vehicleStatus } from "../status";
 
-type SortKey = "plate" | "vehicle" | "body" | "year" | "mileage" | "rate" | "state";
+type SortKey = "plate" | "vehicle" | "location" | "category" | "usage" | "rate" | "state";
 
 const columns: { key: SortKey; label: string }[] = [
-  { key: "plate", label: "Înmatriculare" },
-  { key: "vehicle", label: "Vehicul" },
-  { key: "body", label: "Caroserie" },
-  { key: "year", label: "An" },
-  { key: "mileage", label: "Kilometraj" },
-  { key: "rate", label: "Tarif / zi" },
+  { key: "plate", label: "Identificare" },
+  { key: "vehicle", label: "Resursă" },
+  { key: "location", label: "Locație" },
+  { key: "category", label: "Categorie" },
+  { key: "usage", label: "Utilizare" },
+  { key: "rate", label: "Tarif" },
   { key: "state", label: "Stare" },
 ];
 
+/** Categoria afișată: caroseria la vehicule, camerele la apartamente, categoria la utilaje. */
+function category(car: Car): string {
+  if (car.kind === "vehicle") return String(car.details?.body ?? "");
+  if (car.kind === "apartment") {
+    const rooms = car.attributes?.rooms;
+    return rooms != null ? `${rooms} ${Number(rooms) === 1 ? "cameră" : "camere"}` : "";
+  }
+  return String(car.attributes?.category ?? "");
+}
+
+/** Contorul relevant: km la vehicule, ore la utilaje, oaspeți maximi la apartamente. */
+function usage(car: Car): { value: number | null; text: string } {
+  const n = (v: unknown) => (v != null && v !== "" ? Number(v) : null);
+  if (car.kind === "vehicle") {
+    const v = n(car.details?.mileage);
+    return { value: v, text: v != null ? `${v.toLocaleString("ro-RO")} km` : "" };
+  }
+  if (car.kind === "equipment") {
+    const v = n(car.attributes?.hoursMeter);
+    return { value: v, text: v != null ? `${v.toLocaleString("ro-RO")} h` : "" };
+  }
+  const v = n(car.attributes?.maxGuests);
+  return { value: v, text: v != null ? `max. ${v} pers.` : "" };
+}
+
 function sortValue(car: Car, key: SortKey): string | number {
   switch (key) {
-    case "plate": return car.plate;
-    case "vehicle": return `${car.make} ${car.model}`;
-    case "body": return String(car.details?.body ?? "");
-    case "year": return Number(car.details?.year ?? 0);
-    case "mileage": return Number(car.details?.mileage ?? 0);
+    case "plate": return car.plate || car.kind;
+    case "vehicle": return car.name;
+    case "location": return car.locationName ?? "";
+    case "category": return category(car);
+    case "usage": return usage(car).value ?? 0;
     case "rate": return car.rate;
     case "state": return car.state;
   }
@@ -96,18 +121,20 @@ export function VehicleTable({
       <div className="vehicle-table-body">
         {sorted.map((c) => {
           const status = vehicleStatus(c, bookings);
-          const mileage = c.details?.mileage;
+          const use = usage(c);
           return (
             <div className="vehicle-row" key={c.id}>
               <span onClick={(e) => e.stopPropagation()}>
                 <input
                   type="checkbox"
-                  aria-label={`Selectează ${c.plate}`}
+                  aria-label={`Selectează ${c.label}`}
                   checked={checkedIds.has(c.id)}
                   onChange={() => onToggleChecked(c.id)}
                 />
               </span>
-              <span className="vehicle-row-click" onClick={() => onOpen(c)}><Plate value={c.plate} /></span>
+              <span className="vehicle-row-click" onClick={() => onOpen(c)}>
+                {c.plate ? <Plate value={c.plate} /> : <span className={`kind-badge kind-${c.kind}`}>{kindLabels[c.kind]}</span>}
+              </span>
               <span className="vehicle-row-name vehicle-row-click" onClick={() => onOpen(c)}>
                 {c.images[0] ? (
                   <img src={vehicleImageUrl(c.images[0])} alt="" />
@@ -115,14 +142,21 @@ export function VehicleTable({
                   <span className="vehicle-row-thumb-empty" aria-hidden="true" />
                 )}
                 <span>
-                  <strong>{c.make} {c.model}</strong>
-                  {c.details?.trim && <small>{c.details.trim}</small>}
+                  <strong>{c.name}</strong>
+                  {c.kind === "vehicle" && c.details?.trim ? (
+                    <small>{c.details.trim}</small>
+                  ) : c.kind === "apartment" && c.attributes?.address ? (
+                    <small>{String(c.attributes.address)}</small>
+                  ) : c.kind === "equipment" && (c.make || c.model) ? (
+                    <small>{[c.make, c.model].filter(Boolean).join(" ")}</small>
+                  ) : null}
+                  {!c.active && <small>Inactivă</small>}
                 </span>
               </span>
-              <span className="vehicle-row-click" onClick={() => onOpen(c)}>{c.details?.body || "—"}</span>
-              <span className="vehicle-row-click" onClick={() => onOpen(c)}>{c.details?.year || "—"}</span>
-              <span className="vehicle-row-click" onClick={() => onOpen(c)}>{mileage != null && mileage !== "" ? `${Number(mileage).toLocaleString("ro-RO")} km` : "—"}</span>
-              <span className="vehicle-row-click" onClick={() => onOpen(c)}>{money(c.rate)}</span>
+              <span className="vehicle-row-click" onClick={() => onOpen(c)}>{c.locationName || "—"}</span>
+              <span className="vehicle-row-click" onClick={() => onOpen(c)}>{category(c) || "—"}</span>
+              <span className="vehicle-row-click" onClick={() => onOpen(c)}>{use.text || "—"}</span>
+              <span className="vehicle-row-click" onClick={() => onOpen(c)}>{rateText(c.rate, c.currency, c.rateUnit, unitLabels)}</span>
               <span className="vehicle-row-click vehicle-status-cell" onClick={() => onOpen(c)}>
                 <span className={`status ${status.className}`}>{status.label}</span>
                 {status.period && <small>{status.period}</small>}

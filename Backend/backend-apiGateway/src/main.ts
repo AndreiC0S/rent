@@ -14,6 +14,9 @@ const docs = "http://127.0.0.1:" + (process.env.DOCS_PORT || 4314);
 const company = "http://127.0.0.1:" + (process.env.COMPANY_PORT || 4315);
 const maintenance = "http://127.0.0.1:" + (process.env.MAINTENANCE_PORT || 4316);
 const users = "http://127.0.0.1:" + (process.env.USERS_PORT || 4317);
+const efactura = "http://127.0.0.1:" + (process.env.EFACTURA_PORT || 4318);
+const finance = "http://127.0.0.1:" + (process.env.FINANCE_PORT || 4319);
+const notify = "http://127.0.0.1:" + (process.env.NOTIFY_PORT || 4320);
 @Module({ controllers: [Health] })
 class GatewayModule {}
 
@@ -22,7 +25,7 @@ const isClientRoute = (pathname: string) =>
     pathname,
   );
 const isJsonRentOrAuth = (pathname: string) =>
-  /^\/(auth|rent)\/[a-z-]+(?:\/\d+)?$/.test(pathname);
+  /^\/(auth|rent)\/[a-z-]+(?:\/\d+(?:\/[a-z-]+)?)?$/.test(pathname);
 const isDocsRoute = (pathname: string) =>
   /^\/docs\/(?:templates|contracts)(?:\/\d+)?(?:\/(?:download|versions|variables|preview|content))?$/.test(
     pathname,
@@ -33,10 +36,24 @@ const isDocsRoute = (pathname: string) =>
   pathname === "/docs/contracts/preview" ||
   pathname === "/docs/vehicle-images" ||
   /^\/docs\/vehicle-images\/[a-f0-9]{32}\.(?:jpg|png|webp)$/.test(pathname);
-const isCompanyRoute = (pathname: string) => pathname === "/company";
+const isCompanyRoute = (pathname: string) =>
+  pathname === "/company" || pathname === "/company/features";
 /** backend-users: /users/accounts, /users/accounts/:id, /users/accounts/:id/reset-link, /users/roles/:id etc. */
 const isUsersRoute = (pathname: string) =>
   /^\/users\/[a-z-]+(?:\/\d+(?:\/reset-link)?)?$/.test(pathname);
+/** backend-efactura: setări, conectare OAuth ANAF, sincronizare și facturi (+ descărcare XML/PDF). */
+const isEfacturaRoute = (pathname: string) =>
+  /^\/efactura\/(?:settings|connect|check|import-token|test|test-invoice|uploads\/\d{1,20}|disconnect|sync|invoices(?:\/\d+\/(?:xml|pdf))?)$/.test(
+    pathname,
+  );
+/** backend-finance: încasări, garanții, cursuri BNR, rapoarte. */
+const isFinanceRoute = (pathname: string) =>
+  /^\/finance\/(?:rates(?:\/refresh)?|payments(?:\/\d+\/void)?|bookings\/\d+|outstanding|reports\/(?:resources|monthly))$/.test(
+    pathname,
+  );
+/** backend-notify: setări SMTP, șabloane și coada de emailuri. */
+const isNotifyRoute = (pathname: string) =>
+  /^\/notify\/(?:settings|test|outbox(?:\/\d+\/retry)?|templates(?:\/[a-z_.]+)?)$/.test(pathname);
 const isMaintenanceRoute = (pathname: string) =>
   /^\/maintenance\/(?:records|damage|open)(?:\/\d+)?$/.test(pathname);
 
@@ -140,8 +157,14 @@ async function proxy(req: Request, res: Response) {
   const companyRoute = isCompanyRoute(pathname);
   const maintenanceRoute = isMaintenanceRoute(pathname);
   const usersRoute = isUsersRoute(pathname);
+  const efacturaRoute = isEfacturaRoute(pathname);
+  const financeRoute = isFinanceRoute(pathname);
+  const notifyRoute = isNotifyRoute(pathname);
   if (
+    !financeRoute &&
+    !notifyRoute &&
     !clientRoute &&
+    !efacturaRoute &&
     !usersRoute &&
     !companyRoute &&
     !maintenanceRoute &&
@@ -175,7 +198,13 @@ async function proxy(req: Request, res: Response) {
         ? maintenance + req.url
         : usersRoute
           ? users + req.url
-          : (pathname.startsWith("/auth/") ? identity : rent) + req.url;
+          : efacturaRoute
+            ? efactura + req.url
+            : financeRoute
+              ? finance + req.url
+              : notifyRoute
+                ? notify + req.url
+                : (pathname.startsWith("/auth/") ? identity : rent) + req.url;
   const upstream = await fetch(target, {
     headers,
     method: req.method,
@@ -183,7 +212,15 @@ async function proxy(req: Request, res: Response) {
       ? undefined
       : JSON.stringify(req.body || {}),
     signal: AbortSignal.timeout(
-      pathname.endsWith("/company-lookup") ? 17000 : 10000,
+      pathname.endsWith("/company-lookup")
+        ? 17000
+        : pathname === "/efactura/sync"
+          ? 300000
+          : efacturaRoute || pathname.startsWith("/finance/reports/") || notifyRoute
+            ? 45000
+            : financeRoute
+              ? 25000
+              : 10000,
     ),
   });
   const contentType = upstream.headers.get("content-type") || "";
@@ -215,6 +252,30 @@ async function proxy(req: Request, res: Response) {
   if (upstream.ok && (pathname === "/auth/logout" || passwordSet))
     res.clearCookie("rent_session", opts);
   res.status(upstream.status).json(data);
+}
+
+/**
+ * Callback-ul OAuth ANAF (Callback URL-ul înregistrat la ANAF). E singura rută efactura fără sesiune:
+ * browserul vine de pe logincert.anaf.ro, iar backend-efactura verifică `state` și răspunde cu un
+ * redirect înapoi în aplicație. Redirect-ul se transmite neschimbat browserului.
+ */
+async function anafCallback(req: Request, res: Response) {
+  const query = (req.originalUrl || req.url).split("?")[1] || "";
+  const upstream = await fetch(
+    `${efactura}/efactura/oauth/callback${query ? `?${query}` : ""}`,
+    {
+      headers: { "x-internal-key": key! },
+      redirect: "manual",
+      // Codul ANAF expiră în 60 s; schimbul pe token are propriul timeout de 30 s.
+      signal: AbortSignal.timeout(45000),
+    },
+  );
+  res.status(upstream.status);
+  for (const name of ["location", "content-type", "referrer-policy"]) {
+    const value = upstream.headers.get(name);
+    if (value) res.setHeader(name, value);
+  }
+  res.send(Buffer.from(await upstream.arrayBuffer()));
 }
 
 async function main() {
@@ -260,6 +321,12 @@ async function main() {
     res.set("Cache-Control", "no-store");
     streamProxy(req, res).catch(() =>
       res.status(503).json({ message: "Serviciu indisponibil." }),
+    );
+  });
+  expressApp.get("/api/efactura/oauth/callback", (req: Request, res: Response) => {
+    res.set("Cache-Control", "no-store");
+    anafCallback(req, res).catch(() =>
+      res.status(503).type("text/plain").send("Serviciul eFactura nu răspunde. Încearcă din nou conectarea."),
     );
   });
   app.use(

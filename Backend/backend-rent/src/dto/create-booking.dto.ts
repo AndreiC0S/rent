@@ -1,37 +1,7 @@
-import {
-  IsInt,
-  IsNumber,
-  IsObject,
-  IsOptional,
-  IsString,
-  Matches,
-  Min,
-} from "class-validator";
+import { IsInt, IsObject, IsOptional, IsString, MaxLength, Min } from "class-validator";
+import { QuoteDto } from "./pricing.dto";
 
-export class CreateBookingDto {
-  @IsString()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/)
-  from!: string;
-
-  @IsString()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/)
-  to!: string;
-
-  @IsOptional()
-  @IsString()
-  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
-  pickupTime?: string;
-
-  @IsOptional()
-  @IsString()
-  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/)
-  returnTime?: string;
-
-  @IsNumber()
-  @IsInt()
-  @Min(1)
-  vehicle!: number;
-
+export class CreateBookingDto extends QuoteDto {
   @IsOptional()
   @IsInt()
   @Min(1)
@@ -40,4 +10,9 @@ export class CreateBookingDto {
   @IsOptional()
   @IsObject()
   customer?: Record<string, unknown>;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  notes?: string;
 }

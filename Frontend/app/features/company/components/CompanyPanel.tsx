@@ -1,8 +1,17 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
 import { companyLookup } from "@/features/clients/api";
+import { EfacturaConnection } from "@/features/efactura/components/EfacturaConnection";
+import { kindPlural, type ResourceKind } from "@/shared/api";
 import { err } from "@/shared/lib/errors";
 import { getCompany, saveCompany } from "../api";
+import { useCompanyFeatures } from "../features";
+
+const KINDS: { kind: ResourceKind; hint: string }[] = [
+  { kind: "vehicle", hint: "Autoturisme, autoutilitare, motociclete — cu km, combustibil și ITP/RCA." },
+  { kind: "apartment", hint: "Închiriere pe nopți, cu check-in/check-out și curățenie după plecare." },
+  { kind: "equipment", hint: "Utilaje și echipamente, pe oră sau pe zi, cu contor de ore." },
+];
 
 const empty = {
   name: "",
@@ -16,10 +25,20 @@ type Form = typeof empty;
 export function CompanyPanel({
   canWrite,
   canLookup,
+  canViewEfactura,
+  canWriteEfactura,
 }: {
   canWrite: boolean;
   canLookup: boolean;
+  canViewEfactura: boolean;
+  canWriteEfactura: boolean;
 }) {
+  const features = useCompanyFeatures();
+  const [kinds, setKinds] = useState<ResourceKind[]>(["vehicle"]);
+  const [efactura, setEfactura] = useState(true);
+  const [optionsBusy, setOptionsBusy] = useState(false);
+  const [optionsNotice, setOptionsNotice] = useState("");
+  const [optionsError, setOptionsError] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [form, setForm] = useState<Form>(empty);
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
@@ -41,6 +60,8 @@ export function CompanyPanel({
           representative: data.representative || "",
         });
         setUpdatedAt(data.updatedAt);
+        setKinds(data.enabledKinds?.length ? data.enabledKinds : ["vehicle"]);
+        setEfactura(data.efacturaEnabled ?? true);
         setLoaded(true);
       })
       .catch((e) => live && setError(err(e)));
@@ -98,6 +119,34 @@ export function CompanyPanel({
     }
   }
 
+  function toggleKind(kind: ResourceKind, on: boolean) {
+    setKinds((current) => KINDS.map((k) => k.kind).filter((k) => (k === kind ? on : current.includes(k))));
+  }
+
+  async function saveOptions(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (optionsBusy) return;
+    setOptionsBusy(true);
+    setOptionsNotice("");
+    setOptionsError("");
+    try {
+      const data = await saveCompany({ enabledKinds: kinds, efacturaEnabled: efactura });
+      if (!data.enabledKinds) throw new Error("Serviciul company rulează o versiune veche. Repornește backend-ul.");
+      setKinds(data.enabledKinds);
+      setEfactura(data.efacturaEnabled);
+      setUpdatedAt(data.updatedAt);
+      features.update({ enabledKinds: data.enabledKinds, efacturaEnabled: data.efacturaEnabled });
+      setOptionsNotice("Opțiunile firmei au fost salvate. Meniul și formularele s-au actualizat.");
+    } catch (e) {
+      setOptionsError(err(e));
+    } finally {
+      setOptionsBusy(false);
+    }
+  }
+
+  const optionsDirty =
+    kinds.join(",") !== features.enabledKinds.join(",") || efactura !== features.efacturaEnabled;
+
   if (!loaded && !error)
     return (
       <section className="panel">
@@ -106,6 +155,7 @@ export function CompanyPanel({
     );
 
   return (
+    <>
     <form className="panel" onSubmit={save}>
       <h2>Date firmă</h2>
       <p>
@@ -191,5 +241,56 @@ export function CompanyPanel({
         </small>
       )}
     </form>
+
+    <form className="panel" onSubmit={saveOptions}>
+      <h2>Activitate</h2>
+      <p>
+        Ce închiriază firma. Doar tipurile bifate apar în meniu, în filtre și în formularele de
+        rezervare; dacă lucrați cu un singur tip, selectoarele de tip dispar complet.
+      </p>
+      <fieldset className="option-list" disabled={!canWrite || optionsBusy}>
+        <legend>Tipuri de resurse</legend>
+        {KINDS.map(({ kind, hint }) => (
+          <label key={kind} className="option-row">
+            <input
+              type="checkbox"
+              checked={kinds.includes(kind)}
+              disabled={kinds.length === 1 && kinds.includes(kind)}
+              onChange={(e) => toggleKind(kind, e.target.checked)}
+            />
+            <span>
+              <strong>{kindPlural[kind]}</strong>
+              <small>{hint}</small>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <fieldset className="option-list" disabled={!canWrite || optionsBusy}>
+        <legend>Module</legend>
+        <label className="option-row">
+          <input type="checkbox" checked={efactura} onChange={(e) => setEfactura(e.target.checked)} />
+          <span>
+            <strong>RO e-Factura (ANAF)</strong>
+            <small>Conexiunea cu SPV și pagina eFactura cu facturile primite și trimise.</small>
+          </span>
+        </label>
+      </fieldset>
+      {optionsNotice && (
+        <small className="company-lookup-status" role="status">
+          {optionsNotice}
+        </small>
+      )}
+      {optionsError && <p role="alert">{optionsError}</p>}
+      {canWrite && (
+        <div className="actions">
+          <button disabled={optionsBusy || !optionsDirty}>
+            {optionsBusy ? "Se salvează…" : "Salvează opțiunile"}
+          </button>
+        </div>
+      )}
+    </form>
+
+    {features.efacturaEnabled && canViewEfactura && <EfacturaConnection canWrite={canWriteEfactura} />}
+    </>
   );
 }

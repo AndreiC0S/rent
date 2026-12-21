@@ -239,10 +239,8 @@ export function Dashboard({
                 <BookingOrigin booking={b} users={users} />
               </div>
               <div>
-                <strong>
-                  {b.make} {b.model}
-                </strong>
-                <span className="plate-inline">{b.plate}</span>
+                <strong>{b.name || `${b.make} ${b.model}`}</strong>
+                {b.plate && <span className="plate-inline">{b.plate}</span>}
               </div>
               <div>
                 <strong>{b.start}</strong>
@@ -275,7 +273,8 @@ export function Dashboard({
                     </small>
                     <strong>{b.customer}</strong>
                     <p>
-                      {b.make} {b.model} · <span className="plate-inline">{b.plate}</span>
+                      {b.name || `${b.make} ${b.model}`}
+                      {b.plate && <> · <span className="plate-inline">{b.plate}</span></>}
                     </p>
                   </div>
                 </article>
@@ -298,7 +297,7 @@ export function Dashboard({
             {upcomingDocs.map(({ c, label, d, days }) => (
               <article key={c.id + label} className="document-item">
                 <div>
-                  <small>{c.plate} · {c.make} {c.model}</small>
+                  <small>{c.label}</small>
                   <h3>{label}</h3>
                 </div>
                 <p className={days < 0 ? "warn is-expired" : "warn"}>

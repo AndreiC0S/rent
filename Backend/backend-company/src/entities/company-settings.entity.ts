@@ -21,6 +21,14 @@ export class CompanySettings {
   @Column({ type: "varchar", length: 120, nullable: true })
   representative!: string | null;
 
+  /** Tipurile de resurse cu care lucrează firma (CSV: vehicle,apartment,equipment). */
+  @Column({ name: "enabled_kinds", type: "varchar", length: 64, default: "vehicle" })
+  enabledKinds!: string;
+
+  /** Modulul RO e-Factura (conexiune ANAF + facturi SPV) e folosit de firmă. */
+  @Column({ name: "efactura_enabled", type: "boolean", default: true })
+  efacturaEnabled!: boolean;
+
   @Column({ name: "updated_by", type: "int", unsigned: true, nullable: true })
   updatedBy!: number | null;
 
